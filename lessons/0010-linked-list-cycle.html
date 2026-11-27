@@ -230,7 +230,7 @@ fast 一步吃两格，两道闸都得有；
 
 <nav class="lesson-nav">
   <a href="0009-reverse-linked-list.html">← 0009 反转链表</a>
-  <span class="disabled">下一课 0011 · 相交链表（未解锁）</span>
+  <a href="0011-intersection-and-remove-nth.html">0011 换道对齐与定长卡尺 →</a>
 </nav>
 
 <footer>
@@ -321,13 +321,14 @@ fast 一步吃两格，两道闸都得有；
   function start(idx) {
     lastPick = idx;
     var p = PRESETS[idx];
-    S = { p: p, steps: plan(p), i: 0 };
+    S = { p: p, steps: plan(p), i: 0, added: [] };
     logEl.innerHTML = ""; resEl.textContent = "";
     stepBtn.disabled = false;
     render();
   }
 
-  function done() { return S.i >= S.steps.length; }
+  // 最后一帧是判定帧（meet / entry / straight）：到达即记日志、按钮置灰
+  function done() { return S.i >= S.steps.length - 1; }
 
   function cell(v, mk, found, dashed) {
     var cls = "cell" + (v === "∅" ? "" : " in") + (found ? " found" : "") + (dashed ? " div" : "");
@@ -364,9 +365,15 @@ fast 一步吃两格，两道闸都得有；
       html += arrow("→") + cell("∅", "null", false, true);
     }
     viz.innerHTML = html;
-    invEl.textContent = st.phase2
-      ? "第二段依据 a ≡ c（mod 环长）：p1 落后的整数圈恰好抵消——先预测相遇点。"
-      : "追及依据：fast 相对 slow 每轮拉近 1 格——整数距离必先到 0，不会跨过。先预测这轮走向。";
+    invEl.textContent = st.entry
+      ? "判定帧：p1 === p2，同在下标 " + p.pos + "（= 环入口）。依据 a ≡ c（mod 环长）——同速出发，少绕的整数圈恰好抵消。"
+      : st.meet
+        ? "判定帧：slow 与 fast 同格 → 有环，141 返回 true。142 继续：p1 从 head 出发、p2 留在相遇点，进入第二段。"
+        : st.straight
+          ? "判定帧：fast.next = null → 循环退出，无环。141 返回 false，142 返回 null。"
+          : st.phase2
+            ? "第二段依据 a ≡ c（mod 环长）：p1 落后的整数圈恰好抵消——先预测相遇点。"
+            : "追及依据：fast 相对 slow 每轮拉近 1 格——整数距离必先到 0，不会跨过。先预测这轮走向。";
     if (st.meet) resEl.textContent = "✓ 141 完成：有环";
     else if (st.entry) resEl.textContent = "✓ 142 完成：入口 = 下标 " + p.pos;
     else if (st.straight) resEl.textContent = "✓ 无环：循环退出，返回 false";
@@ -377,8 +384,9 @@ fast 一步吃两格，两道闸都得有；
 
   backBtn.addEventListener("click", function () {
     if (!S || S.i === 0) return;
+    var n = S.added[S.i] || 1; // 到达当前帧时追加了几行日志，就退回几行
+    while (n-- > 0 && logEl.lastChild) logEl.removeChild(logEl.lastChild);
     S.i--;
-    if (logEl.lastChild) logEl.removeChild(logEl.lastChild);
     render();
   });
 
@@ -386,9 +394,18 @@ fast 一步吃两格，两道闸都得有；
     if (!S || done()) return;
     var st = S.steps[S.i];
     S.i++;
+    var cnt = 0;
     var li = document.createElement("li");
-    li.textContent = st.note;
+    li.textContent = st.note; // 离开这一帧：记下它的动作前提示
     logEl.appendChild(li);
+    cnt++;
+    if (done()) { // 到达最后一帧：判定帧的结论随帧一起入日志
+      var li2 = document.createElement("li");
+      li2.textContent = S.steps[S.i].note;
+      logEl.appendChild(li2);
+      cnt++;
+    }
+    S.added[S.i] = cnt;
     render();
   });
 

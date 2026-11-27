@@ -1,0 +1,417 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0011 · 相交链表与删倒数第 N 个：换道对齐与定长卡尺</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<p class="kicker">阶段 1 · 链表 · 课程 0011 · 第 3 周（链表周新题收官）</p>
+<h1>相交链表 · 删倒数第 N 个：换道对齐与定长卡尺</h1>
+<p class="meta">约 30 分钟 · 前置：0008（dummy）、0004 / 0010（快慢指针前两种读法）·
+实战：LeetCode 160（Easy）+ 19（Medium）· 大纲对应 <a href="../SYLLABUS.md">SYLLABUS.md</a> W3 链表「相交 / 删倒数第 N」</p>
+
+<h2>开课仪式：合上一切，先还两笔债</h2>
+<p>别往下滚。拿纸，各推一遍，推完再展开对照：</p>
+<ol>
+  <li><strong>142 的三行账</strong>：设头到入口 a 步、入口到相遇点 b 步。相遇时 slow 走了多少？fast 多走了多少？
+  为什么「多走的」只能是整圈？由此推出：从相遇点再走 a 步会落在哪？</li>
+  <li><strong>206 递归版的一个追问</strong>：<code>reverseList(head.next)</code> 返回之后，<code>head.next</code>
+  指向的那个节点，在那条已经反转好的链里是什么身份？想清楚这一点，就不需要每一层都走到尾部去找它。</li>
+</ol>
+<details class="problem">
+  <summary>对照答案（推完再看）</summary>
+  <p>① slow 走了 a + b，fast 走了 2(a + b)；fast 多走了 a + b，而两人此刻在同一节点，多走的只能在环里整圈绕掉
+  ⇒ a + b 是环长整数倍 ⇒ 从相遇点再走 a 步 = b + a = 整数圈，回到入口；从头走 a 步也是入口，同速同达。</p>
+  <p>② <code>head.next</code> 是反转后那条链的<strong>最后一个节点</strong>——它原本是后半段的第一个，反转后变成最后一个。
+  所以「把自己接到尾巴上」不需要找尾：让 <code>head.next</code> 指回 head 即可，随后把 head 的 next 置空，head 成为新的尾。
+  返回的是递归调用交回来的那个头。</p>
+</details>
+
+<h2>160：两条链在哪里汇合</h2>
+<p>两条单链表可能在某个节点汇合成一条尾巴（之后完全重合），要找的是<strong>第一个公共节点</strong>。
+记：A 独有 a 个节点，B 独有 b 个节点，公共尾巴 c 个节点。</p>
+<p>朴素解：<code>Set</code> 存下 A 的全部节点，再走 B，第一个撞见的就是答案——O(a + b) 时间、O(a) 空间，正确且好写。
+进阶要 O(1) 空间，于是有了双指针。</p>
+<p><strong>为什么两个指针原样出发不行</strong>：同速走，pA 走 a 步到入口，pB 要走 b 步。a ≠ b 时两人到达入口的时刻不同，
+等后到的那个走到，先到的已经走过去了。罪魁是<strong>长度差</strong>。</p>
+<table>
+  <thead><tr><th>决策点</th><th>规则（160 · 换道法）</th></tr></thead>
+  <tbody>
+    <tr><td>初始化</td><td><code>pA = headA</code>，<code>pB = headB</code></td></tr>
+    <tr><td>循环条件</td><td><code>pA !== pB</code>（相等即结束——无论相等在节点上，还是同为 null）</td></tr>
+    <tr><td>每轮</td><td>还没到尾就走一步；<strong>已经是 null 就换道</strong>：pA 换到 headB，pB 换到 headA</td></tr>
+    <tr><td>终止</td><td>返回 pA（相交时是入口；不相交时两人同时为 null，返回 null）</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">为什么换道就对了：pA 的路程 = a + c + b，pB 的路程 = b + c + a——<strong>总路程相同</strong>。
+长度差被「先走自己的、再走对方的」抹平了；两人同速、同程，必然<strong>同时</strong>走到入口。
+不变量（老朋友再次登场）：每一轮两人走过的轮数相同，各自的总路程也相同——所以谁也不会比对方早到。</div>
+
+<div class="pitfall">三个坑，第一个会死循环：
+① <strong>把 null 跳过去</strong>——写成「pA.next 为 null 就换道」或「走到 null 的瞬间立刻换道再比较」，指针就永远不会真的
+停在 null 上；两条链不相交时<strong>死循环</strong>（本地卡住不出结果，九成是这条）。null 是一站，必须让它停一步，
+<code>pA === pB</code> 才有机会在 null 上成立——不相交这种结局因此被模板一并收走，不用特判；
+② <strong>比值不比引用</strong>——公共节点的身份看引用，两条链里各有一个值为 1 的节点并不代表相交；
+③ <strong>顺手改了链表</strong>——题目要求保持原结构，本课只走不改（0009 的三步继续休息）。</div>
+
+<p>另一把 O(1) 尺子（随想录主线，口述即可）：先各走一遍量出长度，长的那个先走 |a − b| 步，再两人同速前进，
+相遇即入口。它和换道法是同一句话的两种记法：都在抹平长度差。</p>
+
+<h2>19：倒数第 N 个在哪——快慢指针的第三种读法</h2>
+<p>删倒数第 n 个，难在单链表<strong>不能倒着走</strong>。两趟扫描的做法：先走一遍量出长度 L，被删的是正数第 L − n + 1 个，
+再走到它的<strong>前驱</strong>摘链。进阶要一趟。</p>
+<p>一趟的办法：让两个指针保持一个<strong>固定间隔</strong>——fast 领先 slow n + 1 步，然后同速前进。
+fast 走到 null 时，slow 恰好停在被删节点的<strong>前驱</strong>上。这不是 0010 的追及（那里两人速度不同），
+而是一把<strong>游标卡尺</strong>：两个指针同速，间距锁死。</p>
+<table>
+  <thead><tr><th>决策点</th><th>规则（19 · 卡尺法）</th></tr></thead>
+  <tbody>
+    <tr><td>初始化</td><td><code>dummy.next = head</code>；<code>slow = fast = dummy</code></td></tr>
+    <tr><td>校准</td><td>fast 先走 <strong>n + 1</strong> 步（题目保证 n ≤ 链长，最后一步落在节点或 null 上，不会中途读空）</td></tr>
+    <tr><td>同步</td><td><code>fast !== null</code> 时：slow、fast 各走一步</td></tr>
+    <tr><td>终止</td><td>fast 为 null → slow 停在被删节点的前驱</td></tr>
+    <tr><td>摘链</td><td><code>slow.next = slow.next.next</code>；返回 <code>dummy.next</code></td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">为什么是 n + 1：被删节点后面还有 n − 1 个节点，所以它距 null 恰好 n 步；它的前驱再多 1 步 = n + 1 步。
+fast 最终停在 null，所以要领先 slow n + 1 步，slow 才会落在前驱上。
+不变量：校准之后，<strong>fast 始终领先 slow n + 1 步</strong>——间距锁死，fast 的位置唯一决定 slow 的位置。</div>
+
+<div class="pitfall">三个坑：
+① <strong>fast 只先走 n 步</strong>——slow 最终停在<strong>被删节点自己</strong>身上；单链表删节点需要前驱，删不了；
+② <strong>slow、fast 从 head 出发而不是 dummy</strong>——删头时没有前驱，只能补特判。n 等于链长时 slow 停在 dummy 上，
+删头与删中间是同一段代码（0008「用一个哨兵换掉一整类特判」第二次兑现）；
+③ <strong>返回 head</strong>——删头时返回的是已被摘掉的节点；一律返回 <code>dummy.next</code>。</div>
+
+<h3>快慢指针三种读法，一张表</h3>
+<table>
+  <thead><tr><th>读法</th><th>课</th><th>速度</th><th>间隔</th><th>回答的问题</th></tr></thead>
+  <tbody>
+    <tr><td>读写分工</td><td>0004</td><td>同速</td><td>不固定</td><td>原地取舍元素</td></tr>
+    <tr><td>追及</td><td>0010</td><td>1 : 2</td><td>每轮缩 1</td><td>有没有环、环的入口</td></tr>
+    <tr><td>定长卡尺</td><td>0011</td><td>同速</td><td>锁死 n + 1</td><td>倒数第 n 个的前驱</td></tr>
+  </tbody>
+</table>
+
+<h2>亲手走一遍：换道与卡尺</h2>
+<p>四个预设：160 的相交与不相交、19 的删中间与删头（照妖镜）。<strong>每帧是动作前状态</strong>——
+点「下一步」前先预测：160 这一轮两个指针各到哪、谁会停在 null 上；19 校准到第几步、fast 到 null 时 slow 停在谁的后面。</p>
+
+<div class="sim no-print">
+  <div class="sim-controls">
+    <span>场景：
+      <button class="btn tgt" type="button" data-p="0">160 相交</button>
+      <button class="btn tgt" type="button" data-p="1">160 不相交</button>
+      <button class="btn tgt" type="button" data-p="2">19 n=2</button>
+      <button class="btn tgt" type="button" data-p="3">19 删头 n=5</button>
+    </span>
+    <button class="btn" type="button" id="backbtn" disabled>上一步</button>
+    <button class="btn btn-primary" type="button" id="stepbtn" disabled>下一步</button>
+    <button class="btn" type="button" id="resetbtn">重置</button>
+  </div>
+  <div id="simviz"></div>
+  <div class="sim-note" id="invariant">先选一个场景。（160：上行 = pA 的路 A → 换道 → B，下行 = pB 的路 B → 换道 → A；浅蓝 = A 独有，白 = B 独有，橙 = 公共；∅ = null 站。19：D = dummy，s / f = slow / fast）</div>
+  <ol class="sim-log" id="simlog"></ol>
+  <p class="sim-result" id="simres"></p>
+</div>
+
+<h2>检查站：五道题</h2>
+
+<div class="quiz" data-quiz>
+<script type="application/json">
+{
+  "questions": [
+    {
+      "q": "160 中两个指针从各自头节点同速出发、原样走下去，为什么不行？",
+      "options": [
+        { "t": "速度快的那方先到交点", "why": "错。两人同速，没有谁快——出问题的不是速度，是路程。" },
+        { "t": "公共尾巴的长度未知", "why": "错。c 多长都行，它对两人是同一段，不制造差异。" },
+        { "t": "长度差让两人错开到达", "why": "对。pA 走 a 步到入口、pB 要 b 步；a ≠ b 时先到的那个已经走过入口，后到的才到。" },
+        { "t": "链表不能反向遍历导致", "why": "错。能否反向与「能否同时到达」无关；正向走一样能解。" }
+      ],
+      "answer": 2
+    },
+    {
+      "q": "换道法（走完自己的就换到对方）为什么能保证在入口相遇？",
+      "options": [
+        { "t": "两人总路程相同且同速", "why": "对。pA 走 a + c + b，pB 走 b + c + a，路程相等；同速同行 ⇒ 同时到达入口。" },
+        { "t": "换道后两个指针会合为一体", "why": "错。两个指针始终是两个独立变量，只是路线在公共段上重合。" },
+        { "t": "公共节点被访问了两次以上", "why": "错。访问次数是结果不是原因；保证相遇的是路程账，不是访问次数。" },
+        { "t": "较短的那条链先被走完了", "why": "错。谁先走完只说明谁先换道；真正保证同时到达的是两边总路程相等。" }
+      ],
+      "answer": 0
+    },
+    {
+      "q": "两条链不相交时，while (pA !== pB) 靠什么停下来？",
+      "options": [
+        { "t": "谁先到 null 谁就返回", "why": "错。谁先到 null 不重要——先到的换道继续走，不能就此返回。" },
+        { "t": "两人各走满两圈后强制退出", "why": "错。没有圈数计数器；终止靠的是相等条件自然成立。" },
+        { "t": "换道后 pB 追上 pA", "why": "错。两人同速，不存在追及；相交才可能在节点上相等。" },
+        { "t": "两人恰好同时走到 null", "why": "对。两人各走完 a + b 步、同时到头；null === null 让循环条件自然失效，返回 null。" }
+      ],
+      "answer": 3
+    },
+    {
+      "q": "19 中 fast 要先走多少步，才能让 slow 最终停在被删节点的前驱？",
+      "options": [
+        { "t": "先走 n − 1 步，给头部留位", "why": "错。少走两格，slow 会停在前驱的前驱上，摘链摘错对象。" },
+        { "t": "先走 n + 1 步，给前驱留位", "why": "对。被删节点距 null 恰好 n 步，前驱再多 1 步；fast 停在 null 时 slow 正落在前驱。" },
+        { "t": "先走 n 整步，和倒数线对齐", "why": "错。那样 slow 停在被删节点自己身上——单链表没有前驱就删不了。" },
+        { "t": "先走链长的一半，再向下取整值", "why": "错。一半长度是找中点的量（另一道题），与倒数第 n 个无关。" }
+      ],
+      "answer": 1
+    },
+    {
+      "q": "19 里 dummy 的作用是？",
+      "options": [
+        { "t": "让 fast 能多走一步到位", "why": "错。到 null 的步数由 n 决定；dummy 改变的是 slow 的落脚点，不是 fast 的。" },
+        { "t": "替整条链表记住原本的长度", "why": "错。dummy 不存长度；本题根本不需要知道长度。" },
+        { "t": "删头时 slow 有处可停", "why": "对。n 等于链长时被删的是头，它没有前驱；dummy 让头也有前驱，删头与删中间同一段代码。" },
+        { "t": "防止 fast 读到空的节点", "why": "错。fast 读空由循环条件（fast 是否为 null）保护，与 dummy 无关。" }
+      ],
+      "answer": 2
+    }
+  ]
+}
+</script>
+</div>
+
+<h2>实战</h2>
+<div class="task">
+  <ul>
+    <li><strong>160 相交链表</strong>（先做）：
+    <a href="../practice/Easy/lc0160-intersection-of-two-linked-lists.js">practice/Easy/lc0160</a> →
+    提交<a href="https://leetcode.cn/problems/intersection-of-two-linked-lists/">力扣 160</a>。
+    二选一流派并写在文件头：换道法，或先量长度再对齐。动笔前口述：长度差是怎么被抹平的。
+    harness 按节点身份断言；若卡住不出结果，回看坑①。</li>
+    <li><strong>19 删除链表的倒数第 N 个节点</strong>：
+    <a href="../practice/Medium/lc0019-remove-nth-node-from-end-of-list.js">practice/Medium/lc0019</a> →
+    提交<a href="https://leetcode.cn/problems/remove-nth-node-from-end-of-list/">力扣 19</a>。
+    一趟扫描版；动笔前口述「为什么是 n + 1」。删头不许特判。</li>
+  </ul>
+  <p><strong>复习提醒</strong>：<strong>142 的 D+1 是明天（11-28）</strong>——纸推 gate：合卷从「slow 走了 a + b 步」推到入口，
+  两个数值例自检，再盲写代码；lc0206 的递归版先把本地用例修到 5/5（迭代版保留为 <code>reverseList</code>，
+  递归版另起函数名）。<strong>11-29（周日）= 周复盘 #3</strong>。</p>
+  <details class="problem">
+    <summary>📋 完整题面 · 160 相交链表（Easy）</summary>
+    <p>给你两个单链表的头节点 <code>headA</code> 和 <code>headB</code>，请你找出并返回两个单链表<strong>相交的起始节点</strong>。
+    如果两个链表不存在相交节点，返回 <code>null</code>。</p>
+    <p>题目数据<strong>保证</strong>整个链式结构中不存在环。注意，函数返回结果后，链表必须<strong>保持其原始结构</strong>。</p>
+    <p>自定义评测：评测系统的输入如下（你设计的程序<strong>不适用</strong>此输入）：</p>
+    <pre>intersectVal - 相交的起始节点的值（不存在相交节点时为 0）
+listA / listB - 两条链表
+skipA / skipB - 在 listA / listB 中从头节点走到相交起始节点的跳转次数</pre>
+    <pre>示例 1：intersectVal = 8, listA = [4,1,8,4,5], listB = [5,6,1,8,4,5], skipA = 2, skipB = 3 → 相交节点的值为 8
+示例 2：intersectVal = 2, listA = [1,9,1,2,4], listB = [3,2,4], skipA = 3, skipB = 1 → 相交节点的值为 2
+示例 3：intersectVal = 0, listA = [2,6,4], listB = [1,5], skipA = 3, skipB = 2 → null（不相交）</pre>
+    <p>提示：listA 中节点数目为 m，listB 中节点数目为 n；1 ≤ m, n ≤ 3 × 10⁴；1 ≤ Node.val ≤ 10⁵；
+    0 ≤ skipA ≤ m，0 ≤ skipB ≤ n；如果 listA 和 listB 没有交点，intersectVal 为 0；
+    如果有交点，intersectVal == listA[skipA] == listB[skipB]。</p>
+    <p><strong>进阶</strong>：你能否设计一个时间复杂度 O(m + n) 、仅用 O(1) 内存的解决方案？</p>
+  </details>
+  <details class="problem">
+    <summary>📋 完整题面 · 19 删除链表的倒数第 N 个节点（Medium）</summary>
+    <p>给你一个链表，删除链表的<strong>倒数第 n 个</strong>结点，并且返回链表的头结点。</p>
+    <pre>示例 1：head = [1,2,3,4,5], n = 2 → [1,2,3,5]
+示例 2：head = [1], n = 1       → []
+示例 3：head = [1,2], n = 1     → [1]</pre>
+    <p>提示：链表中结点的数目为 sz；1 ≤ sz ≤ 30；0 ≤ Node.val ≤ 100；1 ≤ n ≤ sz。</p>
+    <p><strong>进阶</strong>：你能尝试使用一趟扫描实现吗？</p>
+  </details>
+</div>
+
+<h2>延伸</h2>
+<p><strong>Primary source</strong>：<a href="https://programmercarl.com/algo/linked-list/0019-remove-nth-node-from-end-of-list.html">随想录 · 删除链表的倒数第N个节点</a>、
+<a href="https://programmercarl.com/algo/linked-list/interview-02-07-linked-list-intersection.html">随想录 · 链表相交</a>
+（随想录主线用「先量长度再对齐」，换道法是它的一句话变体）；周日复盘前值得通读
+<a href="https://programmercarl.com/algo/linked-list/linked-list-summary.html">链表总结篇</a>。</p>
+<p>复杂度：160 时间 O(a + b)、空间 O(1)；19 时间 O(L)、空间 O(1)，一趟。两个「进阶」问的都是空间那一格。</p>
+<p><strong>工程锚点</strong>：160 问的是「两条历史第一次汇合在哪」——和 git 找两条分支的共同祖先（merge-base）是同一个问题意识；
+19 的「固定间隔的双游标」在前端也常见，比如只保留最近 N 条日志的环形缓冲，两个游标永远相隔 N。</p>
+
+<div class="keyidea">链表周的新题到此排完。两道题各自只有一个真正的问题——160 是「长度差怎么抹平」，19 是「为什么多走一步」；
+代码都是它的直译。哪一步说不清，回来问——随时问老师。</div>
+
+<nav class="lesson-nav">
+  <a href="0010-linked-list-cycle.html">← 0010 环形链表</a>
+  <span class="disabled">下一阶段 · 哈希表（未解锁）</span>
+</nav>
+
+<footer>
+<p>algorithm-road · 阶段 1 · 链表 · 2026-11-27 · 打卡由 agent 记账。</p>
+</footer>
+
+<script src="../assets/sim.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+(function () {
+  "use strict";
+  var PRESETS = [
+    { kind: "x", a: [4, 1], b: [5, 6, 1], s: [8, 4, 5] },
+    { kind: "x", a: [2, 6, 4], b: [1, 5], s: [] },
+    { kind: "d", vals: [1, 2, 3, 4, 5], n: 2 },
+    { kind: "d", vals: [1, 2, 3, 4, 5], n: 5 },
+  ];
+  var el = function (id) { return document.getElementById(id); };
+  var viz = el("simviz"), invEl = el("invariant"), logEl = el("simlog"), resEl = el("simres");
+  var stepBtn = el("stepbtn"), backBtn = el("backbtn"), resetBtn = el("resetbtn");
+  var S = null, lastPick = null;
+  var ARROW = '<div style="color:var(--accent);font-family:var(--mono);font-size:0.75rem;">→</div>';
+
+  // 黑盒：预先算好每一步（帧 = 动作前状态），页面不展示求解代码
+  function planX(p) {
+    var mk = function (arr, part) { return arr.map(function (v, i) { return { id: part + i, v: v, part: part }; }); };
+    var A = mk(p.a, "a"), B = mk(p.b, "b"), C = mk(p.s, "s");
+    var NUL = { id: "N", v: "∅", part: "n" };
+    var pathA = A.concat(C, [NUL], B, C, [NUL]);
+    var pathB = B.concat(C, [NUL], A, C, [NUL]);
+    var acts = [], i = 0;
+    while (pathA[i].id !== pathB[i].id && i + 1 < pathA.length) {
+      var swA = pathA[i].id === "N", swB = pathB[i].id === "N";
+      acts.push({ i: i, note: "第 " + (i + 1) + " 轮：pA → " + pathA[i + 1].v + (swA ? "（从 null 换道到 headB）" : "") +
+        "，pB → " + pathB[i + 1].v + (swB ? "（从 null 换道到 headA）" : "") });
+      i++;
+    }
+    return { pathA: pathA, pathB: pathB, acts: acts, end: i };
+  }
+
+  function planD(p) {
+    var slots = [{ v: "D" }].concat(p.vals.map(function (v) { return { v: v }; }));
+    var NULI = slots.length, acts = [], slow = 0, fast = 0;
+    var name = function (i) { return i === NULI ? "null" : slots[i].v; };
+    for (var j = 1; j <= p.n + 1; j++) {
+      acts.push({ phase: "cal", slow: slow, fast: fast, j: j, note: "校准第 " + j + " 步：fast → " + name(fast + 1) });
+      fast++;
+    }
+    while (fast !== NULI) {
+      acts.push({ phase: "sync", slow: slow, fast: fast, note: "同步：slow → " + name(slow + 1) + "，fast → " + name(fast + 1) });
+      slow++; fast++;
+    }
+    return { slots: slots, nul: NULI, acts: acts, slow: slow, del: slow + 1, name: name };
+  }
+
+  function start(idx) {
+    lastPick = idx;
+    var p = PRESETS[idx];
+    S = { p: p, plan: p.kind === "x" ? planX(p) : planD(p), i: 0 };
+    logEl.innerHTML = ""; resEl.textContent = "";
+    render();
+  }
+
+  function drawX(pl, idx) {
+    function row(label, path) {
+      var html = '<div style="display:flex;align-items:center;gap:2px;flex-wrap:wrap;margin:0.25rem 0;">' +
+        '<span style="font-family:var(--mono);font-size:0.78rem;width:1.7rem;color:var(--accent);font-weight:700;">' + label + "</span>";
+      for (var i = 0; i < path.length; i++) {
+        var nd = path[i];
+        var cls = "cell" + (nd.part === "a" ? " ltz" : nd.part === "s" ? " in" : "") + (i === idx ? " last-mid" : "");
+        html += '<div class="' + cls + '" style="width:2.3rem;"><div class="v"' + (nd.part === "n" ? ' style="color:#999"' : "") + ">" +
+          nd.v + '</div><div class="mk">' + (i === idx ? label : "") + "</div></div>";
+        if (i < path.length - 1) html += ARROW;
+      }
+      return html + "</div>";
+    }
+    viz.innerHTML = row("pA", pl.pathA) + row("pB", pl.pathB);
+  }
+
+  function drawD(pl, slow, fast, delIdx) {
+    var html = "";
+    for (var i = 0; i <= pl.nul; i++) {
+      var isNul = i === pl.nul, here = i === slow || i === fast;
+      var cls = "cell" + (i > 0 && !isNul ? " in" : "") + (here ? " last-mid" : "");
+      var mk = (i === slow ? "s" : "") + (i === fast ? (i === slow ? "+f" : "f") : "") + (i === delIdx ? " 删" : "");
+      html += '<div class="' + cls + '" style="width:2.6rem;' + (i === delIdx ? "opacity:.45;" : "") + '">' +
+        '<div class="v"' + (isNul ? ' style="color:#999"' : "") + ">" + (isNul ? "∅" : pl.slots[i].v) + '</div><div class="mk">' + mk + "</div></div>";
+      if (i < pl.nul) html += ARROW;
+    }
+    viz.innerHTML = html;
+  }
+
+  function infoX(st) {
+    var p = S.p, pl = S.plan;
+    if (st) {
+      var i = st.i, onA = pl.pathA[i].id === "N", onB = pl.pathB[i].id === "N";
+      if (i === 0) return "起点：pA 在 A 的头，pB 在 B 的头。账本：a = " + p.a.length + "，b = " + p.b.length + "，c = " + p.s.length +
+        "（a、b = 各自独有，c = 公共）。先预测：会相遇吗？第几轮？";
+      if (onA || onB) return "第 " + (i + 1) + " 轮（动作前）：" + (onA ? "pA 刚走完自己的链，此刻停在 null" : "pA 在 " + pl.pathA[i].v) +
+        "；" + (onB ? "pB 刚走完自己的链，此刻停在 null" : "pB 在 " + pl.pathB[i].v) + "。null 是一站——先比过相等，下一轮才换道。";
+      var sameVal = pl.pathA[i].v === pl.pathB[i].v;
+      return "第 " + (i + 1) + " 轮（动作前）：两人各走了 " + i + " 轮，pA 在 " + pl.pathA[i].v + "，pB 在 " + pl.pathB[i].v + "。" +
+        (sameVal ? "注意：值相同，但不是同一个节点（一个在 A 独有段、一个在 B 独有段）——「比值不比引用」正是在这里翻车。" : "") +
+        "先预测：下一轮各到哪？";
+    }
+    var end = pl.pathA[pl.end], total = p.a.length + p.b.length + p.s.length;
+    if (end.id === "N") return "pA 与 pB 同时停在 null（pA === pB === null）→ 不相交，返回 null。两人各走完 a + b = " +
+      (p.a.length + p.b.length) + " 步（各外加 1 次换道）、同时到头——循环条件把这种结局一并收走，不需要特判。";
+    return "pA === pB，同在节点 " + end.v + " —— 第一个公共节点。验证：pA 走了 a + c + b = " + total + " 步，pB 走了 b + c + a = " +
+      total + " 步（各外加 1 次换道），路程相同、速度相同 → 同时到达。";
+  }
+
+  function infoD(st) {
+    var p = S.p, pl = S.plan, lead = p.n + 1;
+    if (st.phase === "cal") return "校准第 " + st.j + " 步（动作前）：fast 已领先 slow " + (st.j - 1) + " 步，目标是 n + 1 = " + lead +
+      " 步。先预测：这一步 fast 落在哪？";
+    return "同步（动作前）：fast 领先 slow " + lead + " 步——卡尺已锁定，之后每轮两人各走一步、间距不变。先预测：fast 走到 null 时，slow 停在谁的后面？";
+  }
+  function infoDEnd() {
+    var pl = S.plan;
+    return "fast === null → slow 停在 " + pl.name(pl.slow) + "，它的下一个节点（值 " + pl.name(pl.del) + "）就是倒数第 n 个 → 摘链：" +
+      "slow.next = slow.next.next，返回 dummy.next。" + (pl.slow === 0 ? "这次 slow 停在 dummy 上——删头和删中间是同一段代码。" : "");
+  }
+
+  function render() {
+    if (!S) { viz.innerHTML = ""; return; }
+    var st = S.plan.acts[S.i];
+    resEl.textContent = "";
+    if (S.p.kind === "x") {
+      drawX(S.plan, st ? st.i : S.plan.end);
+      invEl.textContent = infoX(st);
+      if (!st) resEl.textContent = S.plan.pathA[S.plan.end].id === "N" ? "✓ 不相交 → null" : "✓ 相交起点";
+    } else if (st) {
+      drawD(S.plan, st.slow, st.fast, -1);
+      invEl.textContent = infoD(st);
+    } else {
+      drawD(S.plan, S.plan.slow, S.plan.nul, S.plan.del);
+      invEl.textContent = infoDEnd();
+      resEl.textContent = "✓ 摘链完成";
+    }
+    backBtn.disabled = S.i === 0;
+    stepBtn.disabled = S.i >= S.plan.acts.length;
+  }
+
+  backBtn.addEventListener("click", function () {
+    if (!S || S.i === 0) return;
+    S.i--;
+    if (logEl.lastChild) logEl.removeChild(logEl.lastChild);
+    render();
+  });
+
+  stepBtn.addEventListener("click", function () {
+    if (!S || S.i >= S.plan.acts.length) return;
+    var st = S.plan.acts[S.i];
+    S.i++;
+    var li = document.createElement("li");
+    li.textContent = st.note;
+    logEl.appendChild(li);
+    render();
+  });
+
+  resetBtn.addEventListener("click", function () {
+    if (lastPick !== null) { start(lastPick); return; }
+    S = null; stepBtn.disabled = true; backBtn.disabled = true;
+    viz.innerHTML = ""; logEl.innerHTML = ""; resEl.textContent = "";
+    invEl.textContent = "已重置。选一个场景。";
+  });
+
+  simPresets(document, function (b) { start(parseInt(b.getAttribute("data-p"), 10)); });
+})();
+</script>
+</main>
+</body>
+</html>
