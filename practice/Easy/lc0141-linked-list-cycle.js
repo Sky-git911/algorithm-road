@@ -6,7 +6,15 @@
 const { toCycle } = require('../_utils/list');
 
 var hasCycle = function (head) {
-  // 在这里写：循环体只走不改——本题全程零改链
+  if (!head || !head.next) return false;
+  let fast = head;
+  let slow = head;
+  while (fast.next && fast.next.next) {
+    fast = fast.next.next;
+    slow = slow.next;
+    if (fast === slow) return true;
+  }
+  return false;
 };
 
 // ---------- 本地测试（提交力扣时只复制上面的 hasCycle 函数）----------

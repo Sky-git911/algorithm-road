@@ -6,7 +6,24 @@
 const { toCycle } = require('../_utils/list');
 
 var detectCycle = function (head) {
-  // 在这里写：返回入口节点（无环返回 null）——比对的是节点身份，不是值
+  let fast = head;
+  let slow = head;
+  let hasCycle = false;
+  while (fast && fast.next && fast.next.next) {
+    fast = fast.next.next;
+    slow = slow.next;
+    if (fast === slow) {
+      hasCycle = true;
+      break;
+    }
+  }
+  let p = head;
+  while (hasCycle) {
+    if (p === slow) return p;
+    slow = slow.next;
+    p = p.next;
+  }
+  return null;
 };
 
 // ---------- 本地测试（提交力扣时只复制上面的 detectCycle 函数）----------
