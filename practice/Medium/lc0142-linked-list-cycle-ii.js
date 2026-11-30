@@ -8,20 +8,17 @@ const { toCycle } = require('../_utils/list');
 var detectCycle = function (head) {
   let fast = head;
   let slow = head;
-  let hasCycle = false;
   while (fast && fast.next && fast.next.next) {
     fast = fast.next.next;
     slow = slow.next;
     if (fast === slow) {
-      hasCycle = true;
-      break;
+      let p = head;
+      while (true) {
+        if (p === slow) return p;
+        slow = slow.next;
+        p = p.next;
+      }
     }
-  }
-  let p = head;
-  while (hasCycle) {
-    if (p === slow) return p;
-    slow = slow.next;
-    p = p.next;
   }
   return null;
 };
