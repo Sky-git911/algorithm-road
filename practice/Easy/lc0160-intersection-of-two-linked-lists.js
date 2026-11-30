@@ -7,7 +7,18 @@
 const { toList } = require('../_utils/list');
 
 var getIntersectionNode = function (headA, headB) {
-  // TODO 从这里开始（只走不改——题目要求链表保持原结构）
+  const setA = new Set();
+  let pA = headA;
+  while (pA) {
+    setA.add(pA);
+    pA = pA.next;
+  }
+  let pB = headB;
+  while (pB) {
+    if (setA.has(pB)) return pB;
+    pB = pB.next;
+  }
+  return null;
 };
 
 // ---------- 本地测试（提交力扣时只复制上面的 getIntersectionNode 函数）----------
@@ -41,7 +52,8 @@ let pass = 0;
 CASES.forEach((c, i) => {
   process.stdout.write(`用例 ${i + 1} … `); // 若这一行之后卡住：多半是不相交用例死循环（指针没在 null 上停一步）
   const { headA, headB, expect } = toIntersect(c.a, c.b, c.s);
-  let got, err = null;
+  let got,
+    err = null;
   try {
     got = getIntersectionNode(headA, headB);
   } catch (e) {
@@ -53,10 +65,12 @@ CASES.forEach((c, i) => {
     ok ? 'PASS' : 'FAIL',
     `A=${c.a.length} B=${c.b.length} 公共=${c.s.length}`,
     '->',
-    err ? '抛错：' + err.message : got == null ? String(got) : `节点(值 ${got.val})`,
-    ok
-      ? ''
-      : `(want ${expect === null ? 'null' : `节点(值 ${expect.val})`})`,
+    err
+      ? '抛错：' + err.message
+      : got == null
+        ? String(got)
+        : `节点(值 ${got.val})`,
+    ok ? '' : `(want ${expect === null ? 'null' : `节点(值 ${expect.val})`})`,
   );
 });
 console.log(
