@@ -3,10 +3,21 @@
 // 一趟扫描 = dummy + 定长卡尺：fast 先走 n + 1 步 → 同速前进 → fast 到 null 时 slow 停在被删节点的前驱 → 摘链
 // 口述 gate（动笔前）：为什么 fast 先走的是 n + 1 步，而不是 n 步？
 // 铁律：删头（n 等于链长）不许特判——slow 停在 dummy，删头与删中间是同一段代码；返回 dummy.next 而不是 head
-const { toList, toArray } = require('../_utils/list');
+const { toList, toArray, ListNode } = require('../_utils/list');
 
 var removeNthFromEnd = function (head, n) {
-  // TODO 从这里开始（第一行建议：const dummy = new ListNode(0, head)——记得从 _utils 引入 ListNode）
+  const dummy = new ListNode(0, head);
+  let fast = dummy;
+  let slow = dummy;
+  let preStep = n + 1;
+  while (fast) {
+    if (preStep-- <= 0) {
+      slow = slow.next;
+    }
+    fast = fast.next;
+  }
+  slow.next = slow.next.next;
+  return dummy.next;
 };
 
 // ---------- 本地测试（提交力扣时只复制上面的 removeNthFromEnd 函数）----------
@@ -22,7 +33,8 @@ const CASES = [
 
 let pass = 0;
 for (const c of CASES) {
-  let got, err = null;
+  let got,
+    err = null;
   try {
     got = toArray(removeNthFromEnd(toList(c.in[0]), c.in[1]));
   } catch (e) {

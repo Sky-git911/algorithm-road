@@ -7,18 +7,13 @@
 const { toList } = require('../_utils/list');
 
 var getIntersectionNode = function (headA, headB) {
-  const setA = new Set();
   let pA = headA;
-  while (pA) {
-    setA.add(pA);
-    pA = pA.next;
-  }
   let pB = headB;
-  while (pB) {
-    if (setA.has(pB)) return pB;
-    pB = pB.next;
+  while (pA !== pB) {
+    pA = pA ? pA.next : headB;
+    pB = pB ? pB.next : headA;
   }
-  return null;
+  return pA;
 };
 
 // ---------- 本地测试（提交力扣时只复制上面的 getIntersectionNode 函数）----------
