@@ -5,15 +5,11 @@
 const { ListNode, toList, toArray } = require('../_utils/list');
 
 var reverseList = function (head) {
-  let prev = null;
-  let cur = head;
-  while (cur) {
-    const next = cur.next;
-    cur.next = prev;
-    prev = cur;
-    cur = next;
-  }
-  return prev;
+  if (!head || !head.next) return head;
+  const newDummy = reverseList(head.next);
+  head.next.next = head;
+  head.next = null;
+  return newDummy;
 };
 
 // ---------- 本地测试（提交力扣时只复制上面的 reverseList 函数）----------
