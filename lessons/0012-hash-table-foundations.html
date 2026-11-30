@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0012 · 哈希表开场：出现判断——数组、Set、Map 怎么选</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<p class="kicker">阶段 1 · 哈希表 · 课程 0012 · 第 4 周（新专题开荒）</p>
+<h1>哈希表开场：出现判断——数组、Set、Map 怎么选</h1>
+<p class="meta">约 25 分钟 · 前置：无（链表周已收官）·
+实战：LeetCode 242（Easy）+ 349（Easy）· 大纲对应 <a href="../SYLLABUS.md">SYLLABUS.md</a> W4「出现判断 / 频率统计 / 映射」</p>
+
+<h2>开场：从「找得到吗」说起</h2>
+<p>到今天为止，「某个东西在不在里面」你只有两种查法：<strong>遍历</strong>（O(n)）和<strong>二分</strong>（O(log n)，前提是有序）。
+哈希表给出第三种：<strong>平均 O(1)</strong>。代价是<strong>额外的空间</strong>——把见过的东西都存起来。
+一句话：<strong>用空间换时间</strong>。</p>
+<p>工程锚点（你每天都在做这件事）：把一个数组按条件 <code>find()</code> 遍历查找，改成先建一个按 id 取值的字典再查——
+列表渲染前先建索引，查找从遍历变成一次取值。那个字典就是哈希表。</p>
+
+<h2>哈希表是什么（30 秒）</h2>
+<p>哈希函数把「键」算成「下标」，数据存进那个下标对应的格子里；查找时再算一次下标，直接命中。
+不同的键可能算出同一个下标（冲突），所以说是「平均 O(1)」。这门课不手写哈希表——JS 自带 <code>Map</code> 和
+<code>Set</code>，需要你掌握的是<strong>什么时候用、用哪一种</strong>。</p>
+
+<h2>三种结构怎么选（本课灵魂）</h2>
+<table>
+  <thead><tr><th>题目在问</th><th>首选结构</th><th>什么时候改用数组</th></tr></thead>
+  <tbody>
+    <tr><td>出现过吗</td><td><code>Set</code></td><td>键是小范围的整数或 26 个小写字母 → 布尔数组</td></tr>
+    <tr><td>出现了几次</td><td><code>Map</code></td><td>同上 → 计数数组（下标即键）</td></tr>
+    <tr><td>谁对应谁</td><td><code>Map</code></td><td>几乎不用数组（键不是小整数）</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">随想录原话：先判断题目需要的是「是否出现」「出现次数」还是「键值映射」，再选 Set、Map 或数组——
+别一见到查找就上 Map。<strong>数组是最快的哈希表</strong>：下标就是键，不用算哈希函数、没有冲突。
+242 的键恰好是 26 个小写字母，所以用数组。</div>
+
+<div class="pitfall">JS 专属的三件事：
+① <strong>Map 与对象字面量</strong>——对象的键会被转成字符串，还带着原型链上的属性；键可能是对象、数字或任意字符串时用 <code>Map</code>；
+② <strong>Set / Map 的 has 比的是「同一个值或同一个引用」</strong>——对象按引用比，回指 142 的「比引用不比值」；
+③ <strong>别拿数组的 includes 当哈希</strong>——它是 O(n) 遍历，小数据能过，但根本没用到哈希。</div>
+
+<h2>242：每个字母出现了几次</h2>
+<p>「字母异位词」= 两个字符串的字母完全相同、只是顺序不同，也就是每个字母<strong>出现的次数</strong>都一样。
+题目问的是「出现几次」，键是 26 个小写字母 → 计数数组。</p>
+<table>
+  <thead><tr><th>决策点</th><th>规则（242 · 计数数组）</th></tr></thead>
+  <tbody>
+    <tr><td>初始化</td><td>26 格计数数组 <code>cnt</code>，全为 0；下标 = 字母的 charCode − 97</td></tr>
+    <tr><td>扫 s</td><td>每个字母对应的那一格 <strong>+1</strong></td></tr>
+    <tr><td>扫 t</td><td>每个字母对应的那一格 <strong>−1</strong></td></tr>
+    <tr><td>判定</td><td>26 格<strong>全部为 0</strong> → true；某一格减成负数即可提前返回 false</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">不变量：扫描过程中的任意时刻，<strong>cnt[i] = 该字母在已扫的 s 里出现的次数 − 在已扫的 t 里出现的次数</strong>；
+全部扫完后它应当全是 0。又是那条老朋友——用一句话说清楚「数组每一格装的是什么」。
+另一种解法：两个字符串各排序一遍再比较，O(n log n)，也对；计数法是 O(n)，而且不需要排序这个重武器。</div>
+
+<div class="pitfall">两个坑：
+① <strong>长度不同</strong>：可以直接返回 false；不判也行——计数结果不可能全 0，判定那一步自己会暴露（先问模板能不能吞）；
+② <strong>进阶：输入含 unicode 字符</strong>：26 格数组装不下，键变成了任意字符 → 换成 <code>Map</code> 计数。
+这正是「数组 vs Map」的取舍现场。</div>
+
+<h2>349：你出现过吗</h2>
+<p>题目问的是「出现过吗」：nums2 里的元素在 nums1 里出现过没有。键是 0..1000 的整数——布尔数组可以，
+<code>Set</code> 更顺手（不用关心值域）。输出要求<strong>每个元素只出现一次</strong>。</p>
+<table>
+  <thead><tr><th>决策点</th><th>规则（349 · Set 法）</th></tr></thead>
+  <tbody>
+    <tr><td>建集合</td><td><code>set = new Set(nums1)</code>（重复元素自动只留一个）</td></tr>
+    <tr><td>扫 nums2</td><td>对每个元素 x：</td></tr>
+    <tr><td>x 在集合里</td><td>放进结果，<strong>并从集合里删掉 x</strong></td></tr>
+    <tr><td>x 不在集合里</td><td>跳过</td></tr>
+    <tr><td>返回</td><td>结果数组（顺序不限）</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">为什么命中后要<strong>删掉</strong>：nums2 里同一个值可能出现多次。删掉之后，第二次遇到它时「不在集合里」，
+自然跳过——<strong>集合自己记住了「这个值已经输出过」</strong>，不需要另一个「已输出」标记。
+让数据结构自己携带状态，而不是另设标记去记：142 的 hasCycle 那一课的延伸。</div>
+
+<div class="pitfall">三个坑：
+① <strong>命中后不删</strong>：nums2 = [2,2,2] 时输出 [2,2,2]——重复了；
+② <strong>先给 nums2 去重再查</strong>也能做，但多一次遍历；删除法一趟扫完；
+③ 输出<strong>顺序不限</strong>，别为了排序多写代码。</div>
+
+<h2>亲手走一遍：计数器与集合</h2>
+<p>四个预设：242 的「是」与「否」，349 的两个力扣示例。<strong>每帧是动作前状态</strong>——
+点「下一步」前先预测：242 这一格会变成几、会不会出现负数；349 这个元素在不在集合里、命中之后集合怎么变。</p>
+
+<div class="sim no-print">
+  <div class="sim-controls">
+    <span>场景：
+      <button class="btn tgt" type="button" data-p="0">242 anagram</button>
+      <button class="btn tgt" type="button" data-p="1">242 rat / car</button>
+      <button class="btn tgt" type="button" data-p="2">349 [1,2,2,1]</button>
+      <button class="btn tgt" type="button" data-p="3">349 [4,9,5]</button>
+    </span>
+    <button class="btn" type="button" id="backbtn" disabled>上一步</button>
+    <button class="btn btn-primary" type="button" id="stepbtn" disabled>下一步</button>
+    <button class="btn" type="button" id="resetbtn">重置</button>
+  </div>
+  <div id="simviz"></div>
+  <div class="sim-note" id="invariant">先选一个场景。（242：格子 = 出现过的字母，格下数字 = 计数；349：上排 = 集合，下排 = 结果）</div>
+  <ol class="sim-log" id="simlog"></ol>
+  <p class="sim-result" id="simres"></p>
+</div>
+
+<h2>检查站：五道题</h2>
+
+<div class="quiz" data-quiz>
+<script type="application/json">
+{
+  "questions": [
+    {
+      "q": "哈希表把「查找」从 O(n) 降到平均 O(1)，付出的代价是？",
+      "options": [
+        { "t": "写出来的代码会更长更难懂", "why": "错。哈希解法的代码通常更短；代价不在可读性。" },
+        { "t": "需要额外的空间来存见过的元素", "why": "对。用空间换时间——把见过的东西存下来，才能一次命中。" },
+        { "t": "查找得到的结果不再保证准确", "why": "错。结果完全准确；冲突只影响速度，不影响正确性。" },
+        { "t": "插入和删除这两个操作会变慢", "why": "错。插入、删除、查找平均都是 O(1)。" }
+      ],
+      "answer": 1
+    },
+    {
+      "q": "题目只问「26 个小写字母各出现过几次」，最合适的结构是？",
+      "options": [
+        { "t": "对象字面量，键用字母字符串", "why": "错。能用，但慢且别扭；键就是 26 个固定字母，下标即键。" },
+        { "t": "有序数组，每次查找用二分", "why": "错。二分要先维护有序，每次 O(log n)；这里一次取值就够。" },
+        { "t": "长度为 26 的计数数组", "why": "对。数组是最快的哈希表：字母减 97 就是下标，无哈希函数、无冲突。" },
+        { "t": "先排序，再相邻两两做比较", "why": "错。排序是 O(n log n)，而且答的是「次数」之外的另一条路，更重。" }
+      ],
+      "answer": 2
+    },
+    {
+      "q": "242 扫完 s 和 t 之后，判定「是字母异位词」的条件是？",
+      "options": [
+        { "t": "26 格计数全部等于零", "why": "对。全 0 = 每个字母在两边出现的次数一样多。" },
+        { "t": "s 和 t 的长度完全相同", "why": "错。长度相同只是必要条件：rat 和 car 等长，却不是异位词。" },
+        { "t": "所有字母都至少出现过一次", "why": "错。出现与否和出现次数是否相等是两回事。" },
+        { "t": "没有任何一格的计数为负数", "why": "错。没有负数也可能不全为 0：s 比 t 长时，多出来的字母让计数停在正数。" }
+      ],
+      "answer": 0
+    },
+    {
+      "q": "349 里元素命中之后，为什么要把它从集合里删掉？",
+      "options": [
+        { "t": "为了给后面要插入的元素腾位置", "why": "错。集合不需要腾位置；本题建好之后就只删不插。" },
+        { "t": "为了让集合始终保持有序的状态", "why": "错。Set 不保证顺序，题目也不要求输出有序。" },
+        { "t": "为了让每次查找的速度变得更快", "why": "错。查找始终是 O(1)，与集合里有几个元素关系不大。" },
+        { "t": "为了保证结果里每个值只出现一次", "why": "对。删掉之后再遇到它就「不在集合里」，自然跳过——集合自己记住了「已输出」。" }
+      ],
+      "answer": 3
+    },
+    {
+      "q": "什么时候应该用 Map 计数，而不是数组？",
+      "options": [
+        { "t": "数组的长度超过一百的时候", "why": "错。数组长短不是标准，键的取值范围才是。" },
+        { "t": "键不是小范围的整数或字母时", "why": "对。键是任意字符、字符串或对象时，下标装不下，才轮到 Map。" },
+        { "t": "需要把结果按照顺序输出时", "why": "错。Map 不保证业务上的顺序；顺序由输出那一步决定。" },
+        { "t": "输入的数据量特别大的时候", "why": "错。数据量大时两者都是 O(n)；选谁看键，不看规模。" }
+      ],
+      "answer": 1
+    }
+  ]
+}
+</script>
+</div>
+
+<h2>实战</h2>
+<div class="task">
+  <ul>
+    <li><strong>242 有效的字母异位词</strong>（先做）：
+    <a href="../practice/Easy/lc0242-valid-anagram.js">practice/Easy/lc0242</a> →
+    提交<a href="https://leetcode.cn/problems/valid-anagram/">力扣 242</a>。
+    动笔前先回答：题目问的是三类问题里的哪一类，所以选哪个结构；把不变量写进注释第一行。</li>
+    <li><strong>349 两个数组的交集</strong>：
+    <a href="../practice/Easy/lc0349-intersection-of-two-arrays.js">practice/Easy/lc0349</a> →
+    提交<a href="https://leetcode.cn/problems/intersection-of-two-arrays/">力扣 349</a>。
+    用 Set；harness 排序后比对，输出顺序不限。</li>
+  </ul>
+  <p><strong>复习提醒</strong>：160 / 19 的 D+1（12-01）；33 / 34 的 D+21 毕业轮（12-02）；707 的 D+7（12-04）；
+  142 的纸推口述还欠着——交了才算 D+1 过。</p>
+  <details class="problem">
+    <summary>📋 完整题面 · 242 有效的字母异位词（Easy）</summary>
+    <p>给定两个字符串 <code>s</code> 和 <code>t</code>，编写一个函数来判断 <code>t</code> 是否是 <code>s</code> 的字母异位词。</p>
+    <p>注意：若 <code>s</code> 和 <code>t</code> 中每个字符出现的次数都相同，则称 <code>s</code> 和 <code>t</code> 互为字母异位词。</p>
+    <pre>示例 1: s = "anagram", t = "nagaram" → true
+示例 2: s = "rat", t = "car"       → false</pre>
+    <p>提示：1 ≤ s.length, t.length ≤ 5 × 10⁴；<code>s</code> 和 <code>t</code> 仅包含小写字母。</p>
+    <p><strong>进阶</strong>：如果输入字符串包含 unicode 字符怎么办？你能否调整你的解法来应对这种情况？</p>
+  </details>
+  <details class="problem">
+    <summary>📋 完整题面 · 349 两个数组的交集（Easy）</summary>
+    <p>给定两个数组 <code>nums1</code> 和 <code>nums2</code>，返回它们的<strong>交集</strong>。
+    输出结果中的每个元素一定是<strong>唯一</strong>的。我们可以不考虑输出结果的顺序。</p>
+    <pre>示例 1：nums1 = [1,2,2,1], nums2 = [2,2]      → [2]
+示例 2：nums1 = [4,9,5], nums2 = [9,4,9,8,4]  → [4,9]（输出顺序不限）</pre>
+    <p>提示：1 ≤ nums1.length, nums2.length ≤ 1000；0 ≤ nums1[i], nums2[i] ≤ 1000。</p>
+  </details>
+</div>
+
+<h2>延伸</h2>
+<p><strong>Primary source</strong>：<a href="https://programmercarl.com/algo/hash-table/hash-table-basics.html">随想录 · 哈希表理论基础</a>、
+<a href="https://programmercarl.com/algo/hash-table/0242-valid-anagram.html">242 有效的字母异位词</a>、
+<a href="https://programmercarl.com/algo/hash-table/0349-intersection-of-two-arrays.html">349 两个数组的交集</a>
+（本章<a href="https://programmercarl.com/algo/hash-table/">目录</a>）。</p>
+<p>复杂度：242 时间 O(n + 26)、空间 O(26)；349 时间 O(m + n)、空间 O(m)。</p>
+<p><strong>哈希周课表</strong>（随想录主线 + Hot100 哈希组）：</p>
+<table>
+  <thead><tr><th>课</th><th>模型</th><th>题</th></tr></thead>
+  <tbody>
+    <tr><td>0012</td><td>出现判断 · 三种结构怎么选</td><td>242、349（本课）</td></tr>
+    <tr><td>0013</td><td>映射 · 边查边存</td><td>1 两数之和、202 快乐数</td></tr>
+    <tr><td>0014</td><td>频率统计进阶</td><td>49 字母异位词分组、454 四数相加 II</td></tr>
+    <tr><td>0015</td><td>哈希不只是「查有没有」</td><td>128 最长连续序列、383 赎金信</td></tr>
+    <tr><td>选做</td><td>双指针复习</td><td>18 四数之和</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">哈希表这一周真正要带走的不是任何一道题，而是那张三选一的表：
+<strong>先问题目要的是「出现过吗 / 出现几次 / 谁对应谁」，再挑结构；键小就用数组。</strong>
+哪一步选不准，回来问——随时问老师。</div>
+
+<nav class="lesson-nav">
+  <a href="0011-intersection-and-remove-nth.html">← 0011 相交与删倒数（链表周收官）</a>
+  <span class="disabled">下一课 0013 · 两数之和与快乐数（未解锁）</span>
+</nav>
+
+<footer>
+<p>algorithm-road · 阶段 1 · 哈希表 · 2026-11-30 · 打卡由 agent 记账。</p>
+</footer>
+
+<script src="../assets/sim.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+(function () {
+  "use strict";
+  var PRESETS = [
+    { kind: "a", s: "anagram", t: "nagaram" },
+    { kind: "a", s: "rat", t: "car" },
+    { kind: "s", a: [1, 2, 2, 1], b: [2, 2] },
+    { kind: "s", a: [4, 9, 5], b: [9, 4, 9, 8, 4] },
+  ];
+  var el = function (id) { return document.getElementById(id); };
+  var viz = el("simviz"), invEl = el("invariant"), logEl = el("simlog"), resEl = el("simres");
+  var stepBtn = el("stepbtn"), backBtn = el("backbtn"), resetBtn = el("resetbtn");
+  var S = null, lastPick = null;
+  var ARROW = '<div style="color:var(--accent);font-family:var(--mono);font-size:0.75rem;">→</div>';
+
+  // 黑盒：预先算好每一步（帧 = 动作前状态），页面不展示求解代码
+  function planA(p) {
+    var seen = {};
+    (p.s + p.t).split("").forEach(function (c) { seen[c] = true; });
+    var letters = Object.keys(seen).sort();
+    var cnt = {}, acts = [], early = null;
+    letters.forEach(function (c) { cnt[c] = 0; });
+    var snap = function () { var o = {}; letters.forEach(function (c) { o[c] = cnt[c]; }); return o; };
+    p.s.split("").forEach(function (c, i) {
+      acts.push({ phase: "s", ch: c, i: i, cnt: snap(), note: "扫 s：'" + c + "' 格 +1 → " + (cnt[c] + 1) });
+      cnt[c]++;
+    });
+    for (var j = 0; j < p.t.length; j++) {
+      var ch = p.t[j];
+      var neg = cnt[ch] - 1 < 0;
+      acts.push({ phase: "t", ch: ch, i: j, cnt: snap(),
+        note: "扫 t：'" + ch + "' 格 −1 → " + (cnt[ch] - 1) + (neg ? " —— 出现负数：t 里这个字母比 s 多，可提前判定 false" : "") });
+      cnt[ch]--;
+      if (neg) { early = ch; break; }
+    }
+    var ok = !early && letters.every(function (c) { return cnt[c] === 0; });
+    return { letters: letters, acts: acts, fin: { cnt: snap(), ok: ok, early: early } };
+  }
+
+  function planS(p) {
+    var set = [], res = [], acts = [];
+    p.a.forEach(function (x) {
+      var has = set.indexOf(x) >= 0;
+      acts.push({ phase: "build", x: x, set: set.slice(), res: [], hit: false,
+        note: "把 " + x + " 放进集合" + (has ? "（已在集合里，Set 自动去重）" : "") });
+      if (!has) set.push(x);
+    });
+    p.b.forEach(function (x) {
+      var at = set.indexOf(x), hit = at >= 0;
+      acts.push({ phase: "scan", x: x, set: set.slice(), res: res.slice(), hit: hit,
+        note: x + (hit ? " 在集合里 → 进结果，并从集合里删掉它" : " 不在集合里 → 跳过") });
+      if (hit) { res.push(x); set.splice(at, 1); }
+    });
+    return { acts: acts, fin: { res: res.slice(), set: set.slice() } };
+  }
+
+  function start(idx) {
+    lastPick = idx;
+    var p = PRESETS[idx];
+    S = { p: p, plan: p.kind === "a" ? planA(p) : planS(p), i: 0 };
+    logEl.innerHTML = ""; resEl.textContent = "";
+    render();
+  }
+
+  function cell(v, mk, cls, bad) {
+    return '<div class="cell ' + (cls || "") + '" style="width:2.6rem;">' +
+      '<div class="v">' + v + '</div><div class="mk"' + (bad ? ' style="color:var(--bad)"' : "") + ">" + (mk || "") + "</div></div>";
+  }
+  function row(label, html) {
+    return '<div style="display:flex;align-items:center;gap:2px;flex-wrap:wrap;margin:0.25rem 0;">' +
+      '<span style="font-family:var(--mono);font-size:0.78rem;width:3.2rem;color:var(--accent);font-weight:700;">' + label + "</span>" + html + "</div>";
+  }
+
+  // 帧一律是动作前状态：cnt 是这一步之前的计数快照
+  function drawA(cnt, ch) {
+    var html = "", n = S.plan.letters.length;
+    S.plan.letters.forEach(function (c, k) {
+      var isCur = !!ch && c === ch;
+      html += cell(c, cnt[c], isCur ? "in last-mid" : "in", cnt[c] < 0);
+      if (k < n - 1) html += ARROW;
+    });
+    viz.innerHTML = row("计数", html);
+  }
+
+  function drawS(st) {
+    var setHtml = "", resHtml = "";
+    st.set.forEach(function (x, i) {
+      setHtml += cell(x, "", st.phase === "scan" && st.hit && x === st.x ? "in last-mid" : "in", false);
+      if (i < st.set.length - 1) setHtml += ARROW;
+    });
+    st.res.forEach(function (x, i) {
+      resHtml += cell(x, "", "found", false);
+      if (i < st.res.length - 1) resHtml += ARROW;
+    });
+    if (!st.set.length) setHtml = '<span style="color:#999;font-family:var(--mono);">∅ 空集合</span>';
+    if (!st.res.length) resHtml = '<span style="color:#999;font-family:var(--mono);">∅</span>';
+    viz.innerHTML = row("集合", setHtml) + row("结果", resHtml);
+  }
+
+  function render() {
+    if (!S) { viz.innerHTML = ""; return; }
+    var st = S.plan.acts[S.i];
+    resEl.textContent = "";
+    if (S.p.kind === "a") {
+      if (st) {
+        drawA(st.cnt, st.ch);
+        invEl.textContent = "扫 " + st.phase + "（动作前）：已扫 " + st.i + " 个字母，下一个是 '" + st.ch + "'。先预测：" +
+          (st.phase === "s" ? "哪一格 +1、变成几？" : "哪一格 −1、会不会出现负数？");
+      } else {
+        drawA(S.plan.fin.cnt, null);
+        var f = S.plan.fin;
+        invEl.textContent = f.ok
+          ? "出现过的字母计数全部归零 → 每个字母出现次数相同 → 是字母异位词（true）。"
+          : (f.early ? "'" + f.early + "' 格成了负数：t 里它比 s 多 → 不是（false，可提前返回）。" : "有格子不为 0 → 字母次数对不上 → 不是（false）。");
+        resEl.textContent = f.ok ? "✓ 是字母异位词" : "✓ 不是字母异位词";
+      }
+    } else if (st) {
+      drawS(st);
+      invEl.textContent = st.phase === "build"
+        ? "建集合（动作前）：集合里现在有 " + JSON.stringify(st.set) + "。先预测：放入 " + st.x + " 之后变成什么？"
+        : "扫 nums2（动作前）：当前元素 " + st.x + "。先预测：它在集合里吗？命中之后集合怎么变？";
+    } else {
+      drawS({ set: S.plan.fin.set, res: S.plan.fin.res, phase: "end" });
+      invEl.textContent = "结果 = " + JSON.stringify(S.plan.fin.res) + "。每个元素只出现一次——因为命中后就从集合里删掉了。";
+      resEl.textContent = "✓ 交集求出";
+    }
+    backBtn.disabled = S.i === 0;
+    stepBtn.disabled = S.i >= S.plan.acts.length;
+  }
+
+  backBtn.addEventListener("click", function () {
+    if (!S || S.i === 0) return;
+    S.i--;
+    if (logEl.lastChild) logEl.removeChild(logEl.lastChild);
+    render();
+  });
+
+  stepBtn.addEventListener("click", function () {
+    if (!S || S.i >= S.plan.acts.length) return;
+    var st = S.plan.acts[S.i];
+    S.i++;
+    var li = document.createElement("li");
+    li.textContent = st.note;
+    logEl.appendChild(li);
+    render();
+  });
+
+  resetBtn.addEventListener("click", function () {
+    if (lastPick !== null) { start(lastPick); return; }
+    S = null; stepBtn.disabled = true; backBtn.disabled = true;
+    viz.innerHTML = ""; logEl.innerHTML = ""; resEl.textContent = "";
+    invEl.textContent = "已重置。选一个场景。";
+  });
+
+  simPresets(document, function (b) { start(parseInt(b.getAttribute("data-p"), 10)); });
+})();
+</script>
+</main>
+</body>
+</html>

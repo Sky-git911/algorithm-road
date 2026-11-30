@@ -10,6 +10,8 @@
   **已抓取目录**（2026-11-09）：数组理论基础 → 704 二分 → 27 移除元素 → 977 有序数组平方 → 209 长度最小子数组 → 59 螺旋矩阵II → 卡码58 区间和 → 卡码44 开发商购买土地 → 总结篇。
 - [代码随想录 · 链表章](https://programmercarl.com/algo/linked-list/)
   **已抓取目录**（2026-11-24）：链表理论基础 → 203 移除链表元素 → 707 设计链表 → 206 翻转链表 → 19 删除链表的倒数第N个节点 → 链表相交（对应 LC 160）→ 142 环形链表II → 总结篇。子页 slug 形如 `0142-linked-list-cycle-ii.html`；**无 141 独立页**（142 一讲同时覆盖判定与入口）。与本仓库课程序的差异：随想录把 19、160 排在 142 之前，本仓库 0010 先讲环检测。
+- [代码随想录 · 哈希表章](https://programmercarl.com/algo/hash-table/)
+  **已抓取目录**（2026-11-30）：哈希表理论基础 → 242 有效的字母异位词 → 349 两个数组的交集 → 202 快乐数 → 1 两数之和 → 454 四数相加II → 383 赎金信 → 15 / 18 三数、四数之和（双指针复习）→ 总结篇。选结构口诀（原文大意）：先判断题目需要的是「是否出现」「出现次数」还是「键值映射」，再选 Set、Map 或数组，别一见到查找就上 Map。子页 slug 形如 `0242-valid-anagram.html`。
 - [代码随想录 · LeetCode Hot100](https://programmercarl.com/hot100/)
   按力扣官方热题 100 分组（17 组 101 题 + 延伸）。**已抓取全部分组及哈希/双指针/滑窗/子串/普通数组/矩阵/链表/二分/栈/堆各组完整题号**（2026-11-09，清单在 SYLLABUS.md 与课程页引用）。Use for: 补充题唯一来源；冲刺期查漏清单。页面提醒：大厂笔试多为 ACM 模式（对冲结论见 MISSION out-of-scope）。
 - [力扣官方 · 热题 100 学习计划](https://leetcode.cn/studyplan/top-100-liked/)
@@ -24,4 +26,4 @@
 ## Gaps
 
 - **JS/TS 版算法讲解缺失**：随想录示例以 C++/Java 为主 → 已由课程层（lessons/）承担 JS 化与 JS 专属坑位说明；
-- 哈希章 URL slug 未确认（猜测的 slug 均 404）→ 开 W4 前从总览页导航抓取；图论章同。链表章已于 2026-11-24 核验（见上）。
+- 各章 URL 已全部核验（2026-11-30）：章总览为 `/algo/<slug>/`，slug 依次是 fundamentals / array / linked-list / hash-table / string / two-pointers / stack-queue / binary-tree / backtracking / greedy / dynamic-programming / monotonic-stack / graph；另有个别补充题目录 `/algo/other/`。开新章时只需抓对应章的总览页拿子页链接。
