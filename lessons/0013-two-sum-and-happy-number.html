@@ -1,0 +1,430 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0013 · 映射与判环：边查边存 + Set 抓死循环</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<p class="kicker">阶段 1 · 哈希表 · 课程 0013 · 第 4 周</p>
+<h1>映射与判环：边查边存 + Set 抓死循环</h1>
+<p class="meta">约 25 分钟（可分两次读完，每次配 1 道新题）· 前置：<a href="0012-hash-table-foundations.html">0012 哈希三选一</a> ·
+实战：LeetCode 1（Easy，Hot100）+ 202（Easy）· 大纲对应 <a href="../SYLLABUS.md">SYLLABUS.md</a> W4「出现判断 / 频率统计 / 映射」</p>
+
+<h2>开场：从「出现过吗」走到「配对在哪」和「走回来了吗」</h2>
+<p>上一课的两道题把三选一表的前两行跑通了：242 问「出现几次」，349 问「出现过吗」。
+这一课看两道看起来毫不相干、但都站在那张表上的经典题：</p>
+<ul>
+  <li><strong>1 两数之和</strong>：不只问「配对的数出现过吗」，还要你把<strong>它的下标</strong>交出来——落到第三行「<strong>谁对应谁</strong>」，必须用 <code>Map</code>；</li>
+  <li><strong>202 快乐数</strong>：题面里连数组都没有，却藏着四个字「<strong>无限循环</strong>」——每算出一个新数就问「这个数<strong>以前出现过吗</strong>」，回到第一行「出现过吗」，用 <code>Set</code> 抓环。</li>
+</ul>
+<p>工程锚点：写列表联动时，把已遍历项按 <code>id → index</code> 缓存进 <code>Map</code>，新来一项 O(1) 反查位置，就是 1；
+递归遍历对象或依赖图时，拿一个 <code>visited = new Set()</code> 防止循环引用死循环，就是 202。</p>
+
+<h2>1 两数之和：先答完四个问题再写代码</h2>
+<p>暴力法是两层循环枚举每一对，O(n²)。哈希表把「去前面找 <code>target − nums[i]</code>」从线性扫描降到平均 O(1)，整体降成 O(n)。
+<a href="https://programmercarl.com/algo/hash-table/0001-two-sum.html">随想录</a>在这一题强调：写出来很容易，但必须答清楚四个问题才算真懂：</p>
+<table>
+  <thead><tr><th>问题</th><th>回答（1 两数之和）</th></tr></thead>
+  <tbody>
+    <tr><td>1. 为什么用哈希？</td><td>每扫到一个数 <code>x</code>，要快速知道 <code>target − x</code> 之前有没有出现过</td></tr>
+    <tr><td>2. 为什么选 Map 不选数组 / Set？</td><td>数值范围到 ±10⁹，数组下标装不下；Set 只能答「有没有」，答不出「在哪个下标」</td></tr>
+    <tr><td>3. Map 里存的是什么？</td><td><strong>已经扫过的元素</strong>（不是开局把全数组塞进去）</td></tr>
+    <tr><td>4. key 和 value 各自存什么？</td><td><strong>查谁谁当 key，要谁谁当 value</strong> → <code>key = 数值</code>，<code>value = 下标</code></td></tr>
+  </tbody>
+</table>
+
+<h3>核心动作：先查，再存</h3>
+<table>
+  <thead><tr><th>步骤</th><th>动作（走到下标 i 时）</th></tr></thead>
+  <tbody>
+    <tr><td>算配对目标</td><td><code>need = target - nums[i]</code></td></tr>
+    <tr><td>先查</td><td><code>seen.has(need)</code> 为真 → 立刻返回 <code>[seen.get(need), i]</code></td></tr>
+    <tr><td>再存</td><td>没命中 → <code>seen.set(nums[i], i)</code>，继续下一格</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">不变量：循环走到下标 <code>i</code> 时，<code>seen</code> 里存的恰好是 <code>nums[0..i−1]</code> 出现过的「数值 → 下标」。
+因此查询 <code>need</code> 时，查到的一定是 <code>i</code> <strong>前面</strong>的某个位置——天然满足「同一个元素不能使用两次」，不用写任何 <code>index !== i</code> 的补丁（回指 707：顺序安排对了，模板自己吞边界）。</div>
+
+<div class="pitfall">三个高频坑（含一条 JS 专属）：
+① <strong>先存再查会和自己配对</strong>：<code>nums = [3, 2, 4], target = 6</code>，若先把 <code>3 → 0</code> 存入再查 <code>6 − 3 = 3</code>，会命中自己并返回 <code>[0, 0]</code>；
+② <strong>拿 <code>if (seen.get(need))</code> 判存在（JS 坑）</strong>：配对元素如果恰好在下标 <code>0</code>（如 <code>[0, 4, 3, 0], target = 0</code>），<code>seen.get(0)</code> 返回 <code>0</code>，在 JS 里是 falsy，会被误判成没找到！存在性一律用 <code>seen.has(need)</code>；
+③ <strong>重复值会被覆盖，安全吗？</strong> 设 <code>nums = [3, 3], target = 6</code>：第一个 3 存入后，走到第二个 3 时「先查」立刻命中 <code>[0, 1]</code> 返回，根本轮不到覆盖；若答案不是这两个重复值，题目保证只有唯一答案，覆盖也不影响。</div>
+
+<h2>202 快乐数：看到「无限循环」就是判环信号</h2>
+<p>规则：把正整数替换成它各位数字的平方和，不断重复——要么最终变成 <code>1</code>（快乐数），要么<strong>无限循环</strong>永远变不到 <code>1</code>。
+<a href="https://programmercarl.com/algo/hash-table/0202-happy-number.html">随想录</a>点破了题眼：下一步完全由当前数字决定，只要某个中间和<strong>第二次出现</strong>，后面的序列就会原样重演，锁死在环里、绝不可能再碰到 1。</p>
+<table>
+  <thead><tr><th>模块</th><th>规则（202 · Set 判环）</th></tr></thead>
+  <tbody>
+    <tr><td>拆位算下一步</td><td>单独拆一个小函数 <code>nextSum(n)</code>：每次取末位 <code>d = n % 10</code> 累加 <code>d * d</code>，再去掉末位 <code>n = Math.floor(n / 10)</code>，直到 <code>n === 0</code></td></tr>
+    <tr><td>记录轨迹</td><td><code>seen = new Set()</code>，保存已经走到过的数</td></tr>
+    <tr><td>循环推进</td><td>只要 <code>n !== 1</code> 且 <code>!seen.has(n)</code>：把 <code>n</code> 放进 <code>seen</code>，更新 <code>n = nextSum(n)</code></td></tr>
+    <tr><td>收尾返回</td><td>循环结束后直接 <code>return n === 1</code></td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">两条跨课连线：
+① <strong>退出循环直接 <code>return n === 1</code></strong>，不需要另立 <code>isHappy</code> 布尔标记——控制流本身已经告诉你是因为走到 1 停的，还是因为撞环停的（回指 142 去掉 <code>hasCycle</code>）；
+② <strong>隐式链表视角（彩蛋）</strong>：把每个数 <code>n</code> 看成节点、把 <code>nextSum(n)</code> 看成 <code>.next</code> 指针，202 就是一道不建节点的 <strong>141 环形链表</strong>！
+用 <code>Set</code> 最直白（空间 O(log n)）；如果套快慢指针（slow 走一步 <code>nextSum</code>、fast 走两步），空间还能压到 O(1)。实战先用 <code>Set</code> 写稳，想加餐可以顺手试快慢指针。</div>
+
+<div class="pitfall">三个坑：
+① <strong>JS 的 <code>/</code> 不是整数除法</strong>：<code>19 / 10 === 1.9</code>，不写 <code>Math.floor(n / 10)</code> 会一直乘小数、永远不归零；
+② <strong>别写「循环满 1000 次就 return false」</strong>：拍脑袋写上限不是判环，真懂了判环条件两行就写清；
+③ <strong>记录与更新的顺序</strong>：把 <code>seen.add(n)</code> 放在更新 <code>n = nextSum(n)</code> 之前，确保起点和每一个中间值都记进集合。</div>
+
+<h2>亲手走一遍：边查边存 &amp; 快乐数判环</h2>
+<p>四个预设：1 的经典命中、1 的「先存再查」陷阱案例 <code>[3, 2, 4]</code>、202 的快乐数 <code>19</code>、202 的入环数 <code>2</code>。
+<strong>每帧都是动作前状态</strong>——点「下一步」前先预测：1 这一步查得到吗、Map 会添哪一条；202 下一步算出来是几、会不会撞上集合里的旧数。</p>
+
+<div class="sim no-print">
+  <div class="sim-controls">
+    <span>场景：
+      <button class="btn tgt" type="button" data-p="0">1 [2,7,11,15] t=9</button>
+      <button class="btn tgt" type="button" data-p="1">1 [3,2,4] t=6（防自配）</button>
+      <button class="btn tgt" type="button" data-p="2">202 n=19（快乐）</button>
+      <button class="btn tgt" type="button" data-p="3">202 n=2（入环）</button>
+    </span>
+    <button class="btn" type="button" id="backbtn" disabled>上一步</button>
+    <button class="btn btn-primary" type="button" id="stepbtn" disabled>下一步</button>
+    <button class="btn" type="button" id="resetbtn">重置</button>
+  </div>
+  <div id="simviz"></div>
+  <div class="sim-note" id="invariant">先选一个场景。（1：上排 = 数组、下排 = Map「值→下标」；202：上排 = 轨迹、下排 = Set）</div>
+  <ol class="sim-log" id="simlog"></ol>
+  <p class="sim-result" id="simres"></p>
+</div>
+
+<h2>检查站：五道题</h2>
+
+<div class="quiz" data-quiz>
+<script type="application/json">
+{
+  "questions": [
+    {
+      "q": "1 两数之和里，为什么选 Map 而不是 Set？",
+      "options": [
+        { "t": "因为数组里有负数，Set 没法存进去", "why": "错。Set 可以存任意数字（负数、零、小数都行），选 Map 不是因为负数。" },
+        { "t": "因为 Set 查找慢会退化成线性遍历", "why": "错。Set 和 Map 的平均查找时间都是 O(1)，快慢不是区别。" },
+        { "t": "因为除了查值在不在，还要记对应的下标", "why": "对。题目要求返回两个数的下标；Set 只能回答「有没有」，Map 才能把值映射到下标。" },
+        { "t": "因为 Set 存不下重复出现的那些数", "why": "错。去重不是问题所在，哪怕数字都不重复，Set 依然交不出下标。" }
+      ],
+      "answer": 2
+    },
+    {
+      "q": "1 两数之和里，遍历到 nums[i] 时为什么要「先查再存」？",
+      "options": [
+        { "t": "防止把当前这个元素和它自己配成一对", "why": "对。比如 [3, 2, 4] 找 6，先把 3 存进去再查 6 − 3 = 3，会查到下标 0 自己，错返 [0, 0]。先查再存自然杜绝自配对。" },
+        { "t": "防止后面的元素把前面的值直接覆盖掉", "why": "错。遇到相同值时确实会先查到前面的那份，但「先查再存」首先防的是元素与自己配对（且覆盖本身不破坏唯一解）。" },
+        { "t": "防止查找的时候结果下标顺序反过来排", "why": "错。题目说明返回下标顺序任意，先查再存不是为了排序。" },
+        { "t": "防止哈希表提前存满导致后面插不进去", "why": "错。JS 的 Map 会动态扩容，不存在提前存满的问题。" }
+      ],
+      "answer": 0
+    },
+    {
+      "q": "1 两数之和的 Map 里，key 和 value 应该分别存什么？",
+      "options": [
+        { "t": "key 存数组下标，value 存对应的值", "why": "错。按位置去查得不到配对数——我们手里拿着目标差值 need，要拿数值去查。" },
+        { "t": "key 存目标差，value 存两个数的总和", "why": "错。Map 存的是已经扫过的元素，总和 target 是已知常量，没必要存。" },
+        { "t": "key 存数组值，value 存它出现的次数", "why": "错。存出现次数回答不了「它在哪个下标」——那是 242 计数题的做法。" },
+        { "t": "key 存数组值，value 存它对应的下标", "why": "对。查谁谁当 key，要谁谁当 value：拿 need = target − nums[i] 去查，查到了直接取它的下标。" }
+      ],
+      "answer": 3
+    },
+    {
+      "q": "202 快乐数里，怎么判断一个数永远变不成 1、该立刻返回 false？",
+      "options": [
+        { "t": "算出来的平方和比原来的数更大", "why": "错。19 的第一步就变成 82（比 19 大得多），但它最终会落到 1，是快乐数。" },
+        { "t": "算出来的平方和之前已经出现过", "why": "对。每一步只取决于当前数字；一旦重复出现旧值，后面的轨迹必然原样打转、陷入无限循环。" },
+        { "t": "循环已经连续算满了一千轮以上", "why": "错。靠步数上限硬截既说不清为什么是一千，也没抓住「重复即成环」的本质。" },
+        { "t": "中间某一步的平方和变成了偶数", "why": "错。19 → 82 → 68 → 100 全是偶数，照样一步到 1。" }
+      ],
+      "answer": 1
+    },
+    {
+      "q": "JS 写 202 的拆位循环时，去掉最后一位数为什么不能直接写 n = n / 10？",
+      "options": [
+        { "t": "除十会丢掉高位，漏算最前面的数", "why": "错。除以 10 去掉的是个位，不是高位。" },
+        { "t": "除十运算太慢，会导致超时过不了", "why": "错。速度和写法无关，真正出问题的是结果类型。" },
+        { "t": "除法不做整除，会剩小数停不下来", "why": "对。JS 里数字都是浮点数，19 / 10 = 1.9 不会截断；必须用 Math.floor(n / 10)（或 Math.trunc）取整。" },
+        { "t": "除十会变成字符串，后面没法相加", "why": "错。除法结果仍是 number，不会变成字符串。" }
+      ],
+      "answer": 2
+    }
+  ]
+}
+</script>
+</div>
+
+<h2>实战</h2>
+<div class="task">
+  <p>按新节奏，本课两道新题可以<strong>分两次做</strong>（每次 1 道新题 + 至多 2 道到期复习），不用一次全吞完：</p>
+  <ul>
+    <li><strong>1 两数之和</strong>（先做，Hot100 哈希组）：
+    <a href="../practice/Easy/lc0001-two-sum.js">practice/Easy/lc0001</a> →
+    提交<a href="https://leetcode.cn/problems/two-sum/">力扣 1</a>。
+    动笔前先默念：<code>key</code> 和 <code>value</code> 分别是什么、为什么先查再存；注意用 <code>seen.has(need)</code> 防下标 <code>0</code> 的 JS falsy 坑。</li>
+    <li><strong>202 快乐数</strong>（下一次）：
+    <a href="../practice/Easy/lc0202-happy-number.js">practice/Easy/lc0202</a> →
+    提交<a href="https://leetcode.cn/problems/happy-number/">力扣 202</a>。
+    把拆位平方和单独写成小函数 <code>nextSum</code>；主循环结束后直接 <code>return n === 1</code>，不加多余布尔标记。选做加餐：写完 Set 版后，试试用 141 的快慢指针写 O(1) 空间版。</li>
+  </ul>
+  <details class="problem">
+    <summary>📋 完整题面 · 1 两数之和（Easy）</summary>
+    <p>给定一个整数数组 <code>nums</code> 和一个整数目标值 <code>target</code>，请你在该数组中找出<strong>和为目标值 <code>target</code></strong> 的那<strong>两个</strong>整数，并返回它们的数组下标。</p>
+    <p>你可以假设每种输入只会对应一个答案，并且你不能使用两次相同的元素。你可以按任意顺序返回答案。</p>
+    <pre>示例 1：nums = [2,7,11,15], target = 9  → [0,1]（因为 nums[0] + nums[1] == 9）
+示例 2：nums = [3,2,4], target = 6      → [1,2]
+示例 3：nums = [3,3], target = 6        → [0,1]</pre>
+    <p>提示：2 ≤ nums.length ≤ 10⁴；−10⁹ ≤ nums[i], target ≤ 10⁹；只会存在一个有效答案。</p>
+    <p><strong>进阶</strong>：你可以想出一个时间复杂度小于 O(n²) 的算法吗？</p>
+  </details>
+  <details class="problem">
+    <summary>📋 完整题面 · 202 快乐数（Easy）</summary>
+    <p>编写一个算法来判断一个数 <code>n</code> 是不是快乐数。</p>
+    <p>「快乐数」定义为：对于一个正整数，每一次将该数替换为它每个位置上的数字的平方和。然后重复这个过程直到这个数变为 1，也可能是<strong>无限循环</strong>但始终变不到 1。如果这个过程结果为 1，那么这个数就是快乐数。如果 <code>n</code> 是快乐数就返回 <code>true</code>；不是，则返回 <code>false</code>。</p>
+    <pre>示例 1：n = 19 → true
+  1² + 9² = 82 → 8² + 2² = 68 → 6² + 8² = 100 → 1² + 0² + 0² = 1
+示例 2：n = 2  → false</pre>
+    <p>提示：1 ≤ n ≤ 2³¹ − 1。</p>
+  </details>
+</div>
+
+<h2>延伸</h2>
+<p><strong>Primary source</strong>：<a href="https://programmercarl.com/algo/hash-table/0001-two-sum.html">随想录 · 1 两数之和</a>、
+<a href="https://programmercarl.com/algo/hash-table/0202-happy-number.html">随想录 · 202 快乐数</a>
+（本章<a href="https://programmercarl.com/algo/hash-table/">目录</a>）。</p>
+<p>复杂度：1 两数之和 时间 O(n)、空间 O(n)；202 快乐数 时间 O(log n)、空间 O(log n)（快慢指针版空间 O(1)）。</p>
+<p><strong>哈希周课表（2026-12-05 精简版，必做 6 题 / 3 讲）</strong>：</p>
+<table>
+  <thead><tr><th>课</th><th>模型</th><th>题</th></tr></thead>
+  <tbody>
+    <tr><td>0012</td><td>出现判断 · 三种结构怎么选</td><td>242、349（已完成）</td></tr>
+    <tr><td>0013</td><td>映射（边查边存）+ Set 判环</td><td>1 两数之和、202 快乐数（本课）</td></tr>
+    <tr><td>0014</td><td>分组归类 + 找起点降到 O(n)</td><td>49 字母异位词分组、128 最长连续序列</td></tr>
+    <tr><td>选做</td><td>分组计数 / 频率统计 / 双指针复习</td><td>454 四数相加 II、383 赎金信、18 四数之和</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">这一课最值钱的两句口诀：<strong>Map 记配对时「查谁谁当 key，先查再存」；题面出现「无限循环」时，用 Set（或快慢指针）抓重复</strong>。
+有哪一步卡住，或者想聊 202 的快慢指针写法——随时问老师。</div>
+
+<nav class="lesson-nav">
+  <a href="0012-hash-table-foundations.html">← 0012 哈希表开场（242 + 349）</a>
+  <span class="disabled">下一课 0014 · 字母异位词分组与最长连续序列（未解锁）</span>
+</nav>
+
+<footer>
+<p>algorithm-road · 阶段 1 · 哈希表 · 2026-12-12 · 打卡由 agent 记账。</p>
+</footer>
+
+<script src="../assets/sim.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+(function () {
+  "use strict";
+  var PRESETS = [
+    { kind: "two", nums: [2, 7, 11, 15], target: 9 },
+    { kind: "two", nums: [3, 2, 4], target: 6 },
+    { kind: "happy", n: 19 },
+    { kind: "happy", n: 2 },
+  ];
+  var el = function (id) { return document.getElementById(id); };
+  var viz = el("simviz"), invEl = el("invariant"), logEl = el("simlog"), resEl = el("simres");
+  var stepBtn = el("stepbtn"), backBtn = el("backbtn"), resetBtn = el("resetbtn");
+  var S = null, lastPick = null;
+  var ARROW = '<div style="color:var(--accent);font-family:var(--mono);font-size:0.75rem;">→</div>';
+
+  // 黑盒：预先算好每一步（帧 = 动作前状态），页面不展示求解代码
+  function planTwo(p) {
+    var entries = [], acts = [], ans = null;
+    for (var i = 0; i < p.nums.length; i++) {
+      var x = p.nums[i];
+      var need = p.target - x;
+      var foundIdx = -1;
+      for (var k = 0; k < entries.length; k++) {
+        if (entries[k][0] === need) { foundIdx = entries[k][1]; break; }
+      }
+      var snap = entries.map(function (e) { return [e[0], e[1]]; });
+      if (foundIdx >= 0) {
+        acts.push({
+          i: i, x: x, need: need, hit: true, hitIdx: foundIdx, entries: snap,
+          note: "i=" + i + "（值 " + x + "）：先查 need=" + need + " → 命中下标 " + foundIdx + "！直接返回 [" + foundIdx + ", " + i + "]",
+        });
+        ans = [foundIdx, i];
+        break;
+      }
+      var selfTrap = need === x ? "（注意：还没存自己，所以不会误配成 [" + i + ", " + i + "]）" : "";
+      acts.push({
+        i: i, x: x, need: need, hit: false, hitIdx: -1, entries: snap,
+        note: "i=" + i + "（值 " + x + "）：先查 need=" + need + " → 不在 Map" + selfTrap + "；再存入 " + x + "→" + i,
+      });
+      entries.push([x, i]);
+    }
+    return { acts: acts, fin: { entries: entries.map(function (e) { return [e[0], e[1]]; }), ans: ans } };
+  }
+
+  function stepSq(n) {
+    var parts = [], sum = 0, t = n;
+    while (t > 0) {
+      var d = t % 10;
+      parts.unshift(d + "²");
+      sum += d * d;
+      t = Math.floor(t / 10);
+    }
+    return { sum: sum, expr: parts.join("+") + "=" + sum };
+  }
+
+  function planHappy(p) {
+    var seen = [], trail = [p.n], cur = p.n, acts = [];
+    while (cur !== 1 && seen.indexOf(cur) < 0) {
+      var nx = stepSq(cur);
+      var willLoop = seen.indexOf(nx.sum) >= 0 || nx.sum === cur;
+      acts.push({
+        cur: cur, next: nx.sum, expr: nx.expr,
+        seen: seen.slice(), trail: trail.slice(),
+        note: "当前 " + cur + " 不在 Set：存入 " + cur + "，计算 " + nx.expr +
+          (nx.sum === 1 ? " —— 到达 1！" : willLoop ? " —— 下一步将撞上已见过的 " + nx.sum + "！" : ""),
+      });
+      seen.push(cur);
+      cur = nx.sum;
+      trail.push(cur);
+    }
+    return { acts: acts, fin: { cur: cur, ok: cur === 1, seen: seen.slice(), trail: trail.slice() } };
+  }
+
+  function start(idx) {
+    lastPick = idx;
+    var p = PRESETS[idx];
+    S = { p: p, plan: p.kind === "two" ? planTwo(p) : planHappy(p), i: 0 };
+    logEl.innerHTML = ""; resEl.textContent = "";
+    render();
+  }
+
+  function cell(v, mk, cls, bad, wide) {
+    return '<div class="cell ' + (cls || "") + '" style="width:' + (wide || "2.9rem") + ';">' +
+      '<div class="v">' + v + '</div><div class="mk"' + (bad ? ' style="color:var(--bad)"' : "") + ">" + (mk || "") + "</div></div>";
+  }
+  function row(label, html) {
+    return '<div style="display:flex;align-items:center;gap:3px;flex-wrap:wrap;margin:0.3rem 0;">' +
+      '<span style="font-family:var(--mono);font-size:0.78rem;width:3.4rem;color:var(--accent);font-weight:700;">' + label + "</span>" + html + "</div>";
+  }
+
+  function drawTwo(st, fin) {
+    var arrHtml = "", mapHtml = "";
+    var entries = fin ? fin.entries : st.entries;
+    S.p.nums.forEach(function (v, idx) {
+      var cls = "";
+      var mk = "[" + idx + "]";
+      if (fin && fin.ans && (idx === fin.ans[0] || idx === fin.ans[1])) {
+        cls = "found";
+        mk = "[" + idx + "]✓";
+      } else if (st) {
+        if (idx === st.i) { cls = "in last-mid"; mk = "i=" + idx; }
+        else if (st.hit && idx === st.hitIdx) { cls = "found"; mk = "need"; }
+        else if (idx < st.i) { cls = "ltz"; }
+      }
+      arrHtml += cell(v, mk, cls, false);
+    });
+    entries.forEach(function (e, k) {
+      var isHit = st && st.hit && e[0] === st.need;
+      mapHtml += cell(e[0] + "→" + e[1], "", isHit ? "found" : "in", false, "3.6rem");
+      if (k < entries.length - 1) mapHtml += ARROW;
+    });
+    if (!entries.length) mapHtml = '<span style="color:#999;font-family:var(--mono);">∅ 空 Map</span>';
+    viz.innerHTML = row("数组", arrHtml) + row("Map", mapHtml);
+  }
+
+  function drawHappy(st, fin) {
+    var tr = fin ? fin.trail : st.trail;
+    var sn = fin ? fin.seen : st.seen;
+    var trailHtml = "", setHtml = "";
+    tr.forEach(function (x, k) {
+      var isLast = k === tr.length - 1;
+      var cls = "in", bad = false, mk = "";
+      if (fin && isLast) {
+        cls = fin.ok ? "found" : "in last-mid";
+        bad = !fin.ok;
+        mk = fin.ok ? "到达1" : "重复!";
+      } else if (st && isLast) {
+        cls = "in last-mid";
+        mk = "当前";
+      }
+      trailHtml += cell(x, mk, cls, bad, "3.1rem");
+      if (k < tr.length - 1) trailHtml += ARROW;
+    });
+    sn.forEach(function (x, k) {
+      var isDup = fin && !fin.ok && x === fin.cur;
+      setHtml += cell(x, isDup ? "撞环" : "", isDup ? "in last-mid" : "ltz", isDup, "3.1rem");
+      if (k < sn.length - 1) setHtml += ARROW;
+    });
+    if (!sn.length) setHtml = '<span style="color:#999;font-family:var(--mono);">∅ 空 Set</span>';
+    viz.innerHTML = row("轨迹", trailHtml) + row("Set", setHtml);
+  }
+
+  function render() {
+    if (!S) { viz.innerHTML = ""; return; }
+    var st = S.plan.acts[S.i];
+    resEl.textContent = "";
+    if (S.p.kind === "two") {
+      if (st) {
+        drawTwo(st, null);
+        invEl.textContent = "动作前：target = " + S.p.target + "，走到 i = " + st.i + "（值 " + st.x + "），需要配对 need = " + st.need +
+          "。先预测：现在查 Map 能命中吗？没命中会存什么？";
+      } else {
+        var f = S.plan.fin;
+        drawTwo(null, f);
+        invEl.textContent = "命中！返回下标 " + JSON.stringify(f.ans) + "（" +
+          S.p.nums[f.ans[0]] + " + " + S.p.nums[f.ans[1]] + " = " + S.p.target + "）。全程先查再存，没有自我配对的可能。";
+        resEl.textContent = "✓ 返回 " + JSON.stringify(f.ans);
+      }
+    } else if (st) {
+      drawHappy(st, null);
+      invEl.textContent = "动作前：当前数 n = " + st.cur + "（不在 Set 里）。先预测：各位平方和是多少？算完以后会不会撞进 Set？";
+    } else {
+      var fh = S.plan.fin;
+      drawHappy(null, fh);
+      invEl.textContent = fh.ok
+        ? "n 变成了 1，循环退出 → return n === 1 为 true，是快乐数。"
+        : "n = " + fh.cur + " 已经在 Set 里出现过！循环退出 → return n === 1 为 false，陷入无限循环。";
+      resEl.textContent = fh.ok ? "✓ true（快乐数）" : "✓ false（检测到环）";
+    }
+    backBtn.disabled = S.i === 0;
+    stepBtn.disabled = S.i >= S.plan.acts.length;
+  }
+
+  backBtn.addEventListener("click", function () {
+    if (!S || S.i === 0) return;
+    S.i--;
+    if (logEl.lastChild) logEl.removeChild(logEl.lastChild);
+    render();
+  });
+
+  stepBtn.addEventListener("click", function () {
+    if (!S || S.i >= S.plan.acts.length) return;
+    var st = S.plan.acts[S.i];
+    S.i++;
+    var li = document.createElement("li");
+    li.textContent = st.note;
+    logEl.appendChild(li);
+    render();
+  });
+
+  resetBtn.addEventListener("click", function () {
+    if (lastPick !== null) { start(lastPick); return; }
+    S = null; stepBtn.disabled = true; backBtn.disabled = true;
+    viz.innerHTML = ""; logEl.innerHTML = ""; resEl.textContent = "";
+    invEl.textContent = "已重置。选一个场景。";
+  });
+
+  simPresets(document, function (b) { start(parseInt(b.getAttribute("data-p"), 10)); });
+})();
+</script>
+</main>
+</body>
+</html>
