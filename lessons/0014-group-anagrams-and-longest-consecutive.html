@@ -1,0 +1,401 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0014 · 哈希周收官：设计分组签名 + 只从起点扫降到 O(n)</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<p class="kicker">阶段 1 · 哈希表 · 课程 0014 · 第 4 周（哈希周收官）</p>
+<h1>设计「分组签名」+ 只从起点扫降到 O(n)</h1>
+<p class="meta">约 25 分钟（可分两次读完，每次 1 道 Medium）· 前置：<a href="0013-two-sum-and-happy-number.html">0013 映射与判环</a> ·
+实战：LeetCode 49（Medium，Hot100）+ 128（Medium，Hot100）· 大纲对应 <a href="../SYLLABUS.md">SYLLABUS.md</a> W4「出现判断 / 频率统计 / 映射」</p>
+
+<h2>开场：哈希不只是把原值直接扔进 Map / Set</h2>
+<p>前两课（0012、0013）都是拿「原值」直接当 key：字符本身、数字本身。哈希周最后两道 Hot100 Medium，把哈希表推进到更实战的用法：</p>
+<ul>
+  <li><strong>49 字母异位词分组</strong>：<code>"eat"</code> 和 <code>"tea"</code> 长得不一样，不能直接当 key——你要<strong>自己设计一个「规范签名」</strong>，让同一组词算出完全相同的 key，再用 <code>Map</code> 归进同一个桶；</li>
+  <li><strong>128 最长连续序列</strong>：题目卡死 <strong>O(n)</strong>、不让排序。全塞进 <code>Set</code> 之后，怎么让外层循环套着内层 <code>while</code> 整体依然保持 O(n)？秘诀只有一句：<strong>只从每条连续段的「起点」开数</strong>。</li>
+</ul>
+<p>工程锚点：49 就是前端天天写的 <code>groupBy(list, getKey)</code>，关键不在分组循环而在设计 <code>getKey</code>；
+128 就像给乱序页码或日期集合找最长连续区间——放进 <code>Set</code> 后只从「前一天不在集合里」的那天开始往后数，绝不重复扫描中间节点。</p>
+
+<h2>49 字母异位词分组：同一组词，算出同一个 key</h2>
+<p>如果两两调用 242 的异位词判定去分组，时间会飙到 O(n² · k) 超时。
+<a href="https://programmercarl.com/hot100/0049.group-anagrams.html">随想录</a>点明核心：建一张 <code>Map&lt;签名, 原词数组&gt;</code>，一趟扫完直接归桶。关键在<strong>怎么设计签名</strong>——正好有两种主流做法：</p>
+<table>
+  <thead><tr><th>签名做法</th><th>怎么算 key</th><th>复杂度（n 串、最大长 k）</th><th>优缺点</th></tr></thead>
+  <tbody>
+    <tr><td><strong>A. 字符排序</strong></td><td>把单词字符按字典序排好拼回字符串（<code>"eat"</code> / <code>"tea"</code> → 都是 <code>"aet"</code>）</td><td>O(n · k log k)</td><td>代码极短、最直观，10⁴ 规模轻松过</td></tr>
+    <tr><td><strong>B. 26 格计数</strong></td><td>像 242 一样数 26 个小写字母频次，再带分隔符拼成字符串（如 <code>cnt.join('#')</code>）</td><td>O(n · (k + 26))</td><td>去掉了排序的 log k；单词很长时更快</td></tr>
+  </tbody>
+</table>
+
+<h3>归桶决策表</h3>
+<table>
+  <thead><tr><th>步骤</th><th>动作</th></tr></thead>
+  <tbody>
+    <tr><td>建表</td><td><code>groups = new Map()</code>（<code>key = 签名字符串</code>，<code>value = 同一组的原词数组</code>）</td></tr>
+    <tr><td>算签名</td><td>对每个词 <code>s</code>，按 A 或 B 算出 <code>key</code></td></tr>
+    <tr><td>进桶</td><td>若 <code>!groups.has(key)</code> 先放空数组 <code>[]</code>；再把<strong>原词 <code>s</code></strong> 放进 <code>groups.get(key)</code></td></tr>
+    <tr><td>返回</td><td>取出所有桶：<code>Array.from(groups.values())</code>（组间和组内顺序都不限）</td></tr>
+  </tbody>
+</table>
+
+<div class="pitfall">四个高频坑（前两条是 JS 专属）：
+① <strong>绝不能直接拿计数数组对象当 Map 的 key</strong>：JS 的 <code>Map</code> 对数组按<strong>引用</strong>比较，两个内容一模一样的 <code>cnt</code> 数组会被当成不同的 key（回指 0012 JS 坑②）——必须转成字符串；
+② <strong>计数数组拼字符串必须加分隔符</strong>：如果写 <code>cnt.join('')</code>，出现次数 <code>[1, 0, 10]</code> 和 <code>[10, 1, 0]</code> 都会拼成 <code>"1010"</code> 撞车——必须用 <code>cnt.join('#')</code> 或 <code>cnt.join(',')</code>；
+③ <strong>桶里装原词 <code>s</code>，不是装签名 <code>key</code></strong>；JS 字符串没有 <code>.sort()</code>，排序写法要先拆再排再拼；
+④ <strong>遍历数组用 <code>for (const s of strs)</code></strong>，不用 <code>for...in</code>（避免拿到字符串下标）。</div>
+
+<h2>128 最长连续序列：两层循环为什么还是 O(n)？</h2>
+<p>数字无序、范围到 ±10⁹，直接排序是 O(n log n) 违反题目要求，开桶数组也装不下。
+第一步：把所有数字放进 <code>set = new Set(nums)</code>——同时完成两件事：<strong>平均 O(1) 查邻数</strong> + <strong>自动去重</strong>。</p>
+<p>第二步如果对每个数 <code>x</code> 都向右数 <code>x + 1, x + 2, ...</code>，遇到 <code>[1, 2, 3, ..., n]</code> 会退化成 O(n²)。
+<a href="https://programmercarl.com/hot100/0128.longest-consecutive-sequence.html">随想录</a>称下面这一行为「本题精髓」：
+<strong>只有当 <code>!set.has(x - 1)</code> 时，才从 <code>x</code> 开始向右数。</strong></p>
+
+<table>
+  <thead><tr><th>情况</th><th><code>set.has(x - 1)</code></th><th>含义与动作</th></tr></thead>
+  <tbody>
+    <tr><td>前驱存在</td><td><code>true</code></td><td><code>x</code> 只是某条更长连续段的中间一环，迟早会从段头数过来 → <strong>直接跳过</strong></td></tr>
+    <tr><td>前驱不在</td><td><code>false</code></td><td><code>x</code> 是这段连续序列的<strong>唯一起点</strong> → 从 <code>cur = x</code> 不断查 <code>set.has(cur + 1)</code> 累加长度，更新 <code>best</code></td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">为什么「外层 <code>for</code> 套内层 <code>while</code>」整体不是 O(n²)？别靠猜，直接数<strong>每个不同的数总共被访问了几次</strong>：
+① 外层循环：每个数只被看 <strong>1 次</strong>（查一次 <code>x - 1</code>）；
+② 内层 <code>while</code>：每条连续段只从它<strong>唯一</strong>的起点开跑一次，段里每个数最多被 <code>while</code> 踩到 <strong>1 次</strong>。
+两者相加，每个数最多被碰 <strong>2 次</strong> → 严格 <strong>O(n)</strong>！</div>
+
+<div class="pitfall">三个坑：
+① <strong>外层必须遍历 <code>set</code>，不要遍历原数组 <code>nums</code>！</strong> 如果输入里同一个起点重复一万次（如 <code>[1, 1, ..., 1, 2, 3, ..., n]</code>），遍历原数组会从重复的 <code>1</code> 反复跑完整个 <code>while</code>，瞬间退化成 O(n²) 超时；遍历 <code>set</code> 后每个起点只跑一次；
+② <strong>判起点查的是前驱 <code>x - 1</code></strong>，不是后继 <code>x + 1</code>；
+③ <strong>空数组 <code>[]</code></strong>：把 <code>best</code> 初始化为 <code>0</code>，空集合循环零次自然返回 <code>0</code>，不需要额外特判。</div>
+
+<h2>亲手走一遍：签名归桶 &amp; 只从起点开数</h2>
+<p>四个预设：49 的两个分组示例、128 的经典乱序示例和带重复元素示例。<strong>每帧都是动作前状态</strong>——
+点「下一步」前先预测：49 这个词算出的签名是什么、会进新桶还是旧桶；128 当前这个数会被跳过，还是作为起点一路向右数到几。</p>
+
+<div class="sim no-print">
+  <div class="sim-controls">
+    <span>场景：
+      <button class="btn tgt" type="button" data-p="0">49 eat/tea/tan...</button>
+      <button class="btn tgt" type="button" data-p="1">49 ab/ba/abc...</button>
+      <button class="btn tgt" type="button" data-p="2">128 [100,4,200,1,3,2]</button>
+      <button class="btn tgt" type="button" data-p="3">128 含重复 [0,3,7,2,5,8,4,6,0,1]</button>
+    </span>
+    <button class="btn" type="button" id="backbtn" disabled>上一步</button>
+    <button class="btn btn-primary" type="button" id="stepbtn" disabled>下一步</button>
+    <button class="btn" type="button" id="resetbtn">重置</button>
+  </div>
+  <div id="simviz"></div>
+  <div class="sim-note" id="invariant">先选一个场景。（49：上排 = 词表，下排 = Map 各桶；128：上排 = Set 去重元素，下排 = 当前起点往右拉出的连续段）</div>
+  <ol class="sim-log" id="simlog"></ol>
+  <p class="sim-result" id="simres"></p>
+</div>
+
+<h2>检查站：五道题</h2>
+
+<div class="quiz" data-quiz>
+<script type="application/json">
+{
+  "questions": [
+    {
+      "q": "49 字母异位词分组里，若用 26 格计数数组当签名，为什么不能直接把数组对象放进 Map 当 key？",
+      "options": [
+        { "t": "计数数组里的零值会自动从键里被全部删掉", "why": "错。数组内容不会变，问题出在 Map 怎么比较两个数组是否相等。" },
+        { "t": "JS 里 Map 对数组按引用地址比较", "why": "对。两个内容完全相同的计数数组是两块不同内存，Map.has() 永远判不相等；必须先序列化成字符串。" },
+        { "t": "JS 的 Map 语法不允许拿数组做键", "why": "错。Map 的键可以是任意类型（包括对象和数组），只是对象类键按引用比较。" },
+        { "t": "把数组当作键会导致每次查找都退化成线性", "why": "错。不是慢，而是根本查不到同一个桶——每次都会建出新桶。" }
+      ],
+      "answer": 1
+    },
+    {
+      "q": "49 里把 26 格计数数组转成字符串当 key，为什么要用 join('#') 而不是直接 join('')？",
+      "options": [
+        { "t": "不加分隔符字符串长度太短会触发冲突", "why": "错。长度不是问题，真正的问题是不同计数数组拼出了完全一样的串。" },
+        { "t": "用空串拼接时会把零跳过导致少一位数", "why": "错。join('') 不会跳过 0，只是把相邻数字粘连在一起，分不清边界。" },
+        { "t": "带井号以后可以直接把键再按字典排序", "why": "错。49 根本不要求对桶的 key 排序，加分隔符只为防歧义。" },
+        { "t": "防止两位数计数与相邻位粘连撞成同串", "why": "对。比如计数 [1,0,10] 和 [10,1,0] 直接拼都是 \"1010\"，不同词会误分进同一桶；加分隔符才能一一对应。" }
+      ],
+      "answer": 3
+    },
+    {
+      "q": "128 最长连续序列里，对集合里的数 x 先检查 !set.has(x - 1) 的目的是什么？",
+      "options": [
+        { "t": "只让每条连续段的起点去向右数长度", "why": "对。如果 x − 1 在集合里，说明 x 只是某条更长序列的中间节点，跳过它避免重复扫描。" },
+        { "t": "把数组里所有小于零的负数提前滤掉", "why": "错。负数完全可以组成连续序列（比如 -2, -1, 0），不能过滤。" },
+        { "t": "确保找到的连续序列从大到小来排列", "why": "错。是从起点 x 往 x + 1 递增方向数，而且最终只返回长度。" },
+        { "t": "顺手把集合里重复出现的数字都删掉", "why": "错。去重在建 Set 时已经自动完成了，不需要这行来做。" }
+      ],
+      "answer": 0
+    },
+    {
+      "q": "128 的代码是外层 for 套着内层 while，为什么整体时间复杂度仍然是 O(n)？",
+      "options": [
+        { "t": "因为内层循环最多只会被固定执行十次", "why": "错。如果整段数组都连续，某一个起点的 while 会一口气跑完 n 次，不是常数次。" },
+        { "t": "因为集合查找元素的时间消耗几乎是零", "why": "错。Set 查找是平均 O(1)，关键在于内层 while 的总步数跨所有外层加起来不超过 n。" },
+        { "t": "因为每个不同数字最多被内层踩到一次", "why": "对。每条连续段只在唯一起点触发一次 while，外层每人看 1 次 + 内层每人最多走 1 次，总操作 ≤ 2n。" },
+        { "t": "因为只要跳过一半的元素就能降回线性", "why": "错。跳过一半的 O(n²) 还是 O(n²)，必须保证非起点全部 O(1) 跳过、总步数摊还线性。" }
+      ],
+      "answer": 2
+    },
+    {
+      "q": "128 里建好 set 之后，外层循环为什么应该遍历 set，而不是直接遍历原数组 nums？",
+      "options": [
+        { "t": "因为集合会自动把所有的数字排成升序", "why": "错。JS 的 Set 按插入顺序迭代，并不自动排序。" },
+        { "t": "避免重复出现的起点被反复跑完整条段", "why": "对。如果原数组里同一个起点重复一万次，遍历 nums 会反复从它跑满 while 退化成 O(n²)；遍历 set 每个起点只跑一次。" },
+        { "t": "因为原数组放进集合之后会被直接清空", "why": "错。new Set(nums) 不会修改或清空原数组。" },
+        { "t": "避免空数组在进入外层循环时直接报错", "why": "错。空数组直接遍历也是 0 次循环、不会报错；遍历 set 为的是去重防退化。" }
+      ],
+      "answer": 1
+    }
+  ]
+}
+</script>
+</div>
+
+<h2>实战</h2>
+<div class="task">
+  <p>两道都是 <strong>Hot100 Medium</strong>，也是哈希周收官题。按新节奏<strong>分两次做</strong>（每次 1 道新题 + 至多 2 道到期复习）：</p>
+  <ul>
+    <li><strong>49 字母异位词分组</strong>（先做）：
+    <a href="../practice/Medium/lc0049-group-anagrams.js">practice/Medium/lc0049</a> →
+    提交<a href="https://leetcode.cn/problems/group-anagrams/">力扣 49</a>。
+    动笔前先决定用「排序签名」还是「26 格计数签名」（推荐先写清一种，有余力再对比另一种）；harness 已对组内和组间做规范化，返回顺序不限。</li>
+    <li><strong>128 最长连续序列</strong>（哈希周压轴）：
+    <a href="../practice/Medium/lc0128-longest-consecutive-sequence.js">practice/Medium/lc0128</a> →
+    提交<a href="https://leetcode.cn/problems/longest-consecutive-sequence/">力扣 128</a>。
+    动笔前先口述：为什么外层要遍历 <code>set</code>、为什么外层套内层还是 O(n)。harness 包含大量重复起点的性能照妖镜。</li>
+  </ul>
+  <details class="problem">
+    <summary>📋 完整题面 · 49 字母异位词分组（Medium）</summary>
+    <p>给你一个字符串数组 <code>strs</code>，请你将<strong>字母异位词</strong>组合在一起。可以按任意顺序返回结果列表。</p>
+    <p>字母异位词是由重新排列源单词的所有字母得到的一个新单词。</p>
+    <pre>示例 1：strs = ["eat","tea","tan","ate","nat","bat"]
+  → [["bat"],["nat","tan"],["ate","eat","tea"]]
+示例 2：strs = [""]  → [[""]]
+示例 3：strs = ["a"] → [["a"]]</pre>
+    <p>提示：1 ≤ strs.length ≤ 10⁴；0 ≤ strs[i].length ≤ 100；<code>strs[i]</code> 仅包含小写字母。</p>
+  </details>
+  <details class="problem">
+    <summary>📋 完整题面 · 128 最长连续序列（Medium）</summary>
+    <p>给定一个未排序的整数数组 <code>nums</code>，找出数字连续的最长序列（不要求序列元素在原数组中连续）的长度。</p>
+    <p>请你设计并实现时间复杂度为 <strong>O(n)</strong> 的算法解决此问题。</p>
+    <pre>示例 1：nums = [100,4,200,1,3,2]           → 4（最长连续序列是 [1, 2, 3, 4]）
+示例 2：nums = [0,3,7,2,5,8,4,6,0,1]       → 9（[0..8]）
+示例 3：nums = [1,0,1,2]                   → 3（[0, 1, 2]）</pre>
+    <p>提示：0 ≤ nums.length ≤ 10⁵；−10⁹ ≤ nums[i] ≤ 10⁹。</p>
+  </details>
+</div>
+
+<h2>延伸 · 哈希周收官总结</h2>
+<p><strong>Primary source</strong>：<a href="https://programmercarl.com/hot100/0049.group-anagrams.html">随想录 · 49 字母异位词分组</a>、
+<a href="https://programmercarl.com/hot100/0128.longest-consecutive-sequence.html">随想录 · 128 最长连续序列</a>、
+<a href="https://programmercarl.com/algo/hash-table/hash-table-summary.html">随想录 · 哈希表总结篇</a>。</p>
+<p>复杂度：49 排序签名 O(n·k log k) / 计数签名 O(n·k)，空间 O(n·k)；128 时间 O(n)、空间 O(n)。</p>
+<table>
+  <thead><tr><th>课</th><th>核心问题</th><th>必做题（共 6 道）</th></tr></thead>
+  <tbody>
+    <tr><td>0012</td><td>选结构：出现过吗 → Set / 出现几次 → Map 或 26 格数组</td><td>242、349</td></tr>
+    <tr><td>0013</td><td>谁对应谁 → Map（先查再存）；无限循环 → Set 判环</td><td>1、202</td></tr>
+    <tr><td>0014</td><td>设计分组签名归桶；Set + 只从起点开数降到 O(n)</td><td>49、128（本课）</td></tr>
+    <tr><td>选做</td><td>时间充裕时自选练手</td><td>454 四数相加 II、383 赎金信、18 四数之和</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">做完 49 和 128，哈希专题就正式收官，下一站进入<strong>字符串与双指针</strong>。
+写 49 时两种签名方式想对比，或者 128 对复杂度摊还还有疑惑——随时问老师。</div>
+
+<nav class="lesson-nav">
+  <a href="0013-two-sum-and-happy-number.html">← 0013 映射与判环（1 + 202）</a>
+  <span class="disabled">下一专题 0015 · 字符串（哈希周完成后解锁）</span>
+</nav>
+
+<footer>
+<p>algorithm-road · 阶段 1 · 哈希表 · 2026-12-12 · 打卡由 agent 记账。</p>
+</footer>
+
+<script src="../assets/sim.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+(function () {
+  "use strict";
+  var PRESETS = [
+    { kind: "g", strs: ["eat", "tea", "tan", "ate", "nat", "bat"] },
+    { kind: "g", strs: ["ab", "ba", "abc", "cab", "a"] },
+    { kind: "c", nums: [100, 4, 200, 1, 3, 2] },
+    { kind: "c", nums: [0, 3, 7, 2, 5, 8, 4, 6, 0, 1] },
+  ];
+  var el = function (id) { return document.getElementById(id); };
+  var viz = el("simviz"), invEl = el("invariant"), logEl = el("simlog"), resEl = el("simres");
+  var stepBtn = el("stepbtn"), backBtn = el("backbtn"), resetBtn = el("resetbtn");
+  var S = null, lastPick = null;
+  var ARROW = '<div style="color:var(--accent);font-family:var(--mono);font-size:0.75rem;">→</div>';
+
+  // 黑盒：预先算好每一步（帧 = 动作前状态），页面不展示求解代码
+  function planGroup(p) {
+    var order = [], buckets = {}, acts = [];
+    var snap = function () {
+      return order.map(function (k) { return [k, buckets[k].slice()]; });
+    };
+    p.strs.forEach(function (s, i) {
+      var key = s.split("").sort().join("");
+      var existed = !!buckets[key];
+      acts.push({
+        i: i, s: s, key: key, existed: existed, buckets: snap(),
+        note: "词 \"" + s + "\" 排序签名 = \"" + key + "\" → " +
+          (existed ? "已有这个桶，追加进去" : "建新桶 \"" + key + "\" 并放入"),
+      });
+      if (!existed) { order.push(key); buckets[key] = []; }
+      buckets[key].push(s);
+    });
+    return { acts: acts, fin: { buckets: snap() } };
+  }
+
+  function planConsec(p) {
+    var uniq = [];
+    p.nums.forEach(function (x) { if (uniq.indexOf(x) < 0) uniq.push(x); });
+    var has = function (v) { return uniq.indexOf(v) >= 0; };
+    var acts = [], best = 0, bestChain = [];
+    uniq.forEach(function (x, i) {
+      var isStart = !has(x - 1);
+      var chain = [];
+      if (isStart) {
+        var cur = x;
+        while (has(cur)) { chain.push(cur); cur++; }
+      }
+      var nextBest = isStart && chain.length > best ? chain.length : best;
+      var nextBestChain = isStart && chain.length > best ? chain.slice() : bestChain.slice();
+      acts.push({
+        i: i, x: x, isStart: isStart, chain: chain,
+        bestBefore: best, bestChainBefore: bestChain.slice(),
+        note: isStart
+          ? "x=" + x + "：前驱 " + (x - 1) + " 不在 Set → 是起点！向右拉出 [" + chain.join(",") + "]（长 " + chain.length + "），best=" + nextBest
+          : "x=" + x + "：前驱 " + (x - 1) + " 已在 Set → 不是起点，O(1) 直接跳过",
+      });
+      best = nextBest;
+      bestChain = nextBestChain;
+    });
+    return { uniq: uniq, acts: acts, fin: { best: best, bestChain: bestChain } };
+  }
+
+  function start(idx) {
+    lastPick = idx;
+    var p = PRESETS[idx];
+    S = { p: p, plan: p.kind === "g" ? planGroup(p) : planConsec(p), i: 0 };
+    logEl.innerHTML = ""; resEl.textContent = "";
+    render();
+  }
+
+  function cell(v, mk, cls, wide) {
+    return '<div class="cell ' + (cls || "") + '" style="width:' + (wide || "3.2rem") + ';">' +
+      '<div class="v">' + v + '</div><div class="mk">' + (mk || "") + "</div></div>";
+  }
+  function row(label, html) {
+    return '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:0.3rem 0;">' +
+      '<span style="font-family:var(--mono);font-size:0.78rem;width:3.4rem;color:var(--accent);font-weight:700;">' + label + "</span>" + html + "</div>";
+  }
+
+  function drawGroup(st, fin) {
+    var listHtml = "", mapHtml = "";
+    S.p.strs.forEach(function (s, idx) {
+      var cls = fin ? "ltz" : (idx === st.i ? "in last-mid" : idx < st.i ? "ltz" : "");
+      var mk = !fin && idx === st.i ? "当前" : "[" + idx + "]";
+      listHtml += cell(s, mk, cls, "3.3rem");
+    });
+    var bs = fin ? fin.buckets : st.buckets;
+    bs.forEach(function (b) {
+      var isTarget = st && b[0] === st.key;
+      mapHtml += '<div class="cell ' + (fin ? "found" : isTarget ? "in last-mid" : "in") + '" style="width:auto;min-width:5.2rem;">' +
+        '<div class="v" style="padding:0.35rem 0.55rem;font-size:0.84rem;">' + b[0] + ": [" + b[1].join(",") + ']</div><div class="mk">' +
+        (isTarget ? "将落此桶" : b[1].length + " 词") + "</div></div>";
+    });
+    if (!bs.length) mapHtml = '<span style="color:#999;font-family:var(--mono);">∅ 空 Map</span>';
+    viz.innerHTML = row("词表", listHtml) + row("Map", mapHtml);
+  }
+
+  function drawConsec(st, fin) {
+    var setHtml = "", chainHtml = "";
+    var uniq = S.plan.uniq;
+    uniq.forEach(function (x, idx) {
+      var cls = "in", mk = "";
+      if (fin) {
+        cls = fin.bestChain.indexOf(x) >= 0 ? "found" : "ltz";
+        mk = fin.bestChain[0] === x ? "最优起点" : "";
+      } else {
+        if (idx === st.i) { cls = "in last-mid"; mk = "当前"; }
+        else if (idx < st.i) { cls = "ltz"; }
+      }
+      setHtml += cell(x, mk, cls, "3.0rem");
+    });
+    var showChain = fin ? fin.bestChain : st.bestChainBefore;
+    showChain.forEach(function (x, k) {
+      chainHtml += cell(x, k === 0 ? "起点" : "", "found", "2.8rem");
+      if (k < showChain.length - 1) chainHtml += ARROW;
+    });
+    if (!showChain.length) chainHtml = '<span style="color:#999;font-family:var(--mono);">（暂无）</span>';
+    viz.innerHTML = row("Set", setHtml) + row("最优段", chainHtml);
+  }
+
+  function render() {
+    if (!S) { viz.innerHTML = ""; return; }
+    var st = S.plan.acts[S.i];
+    resEl.textContent = "";
+    if (S.p.kind === "g") {
+      if (st) {
+        drawGroup(st, null);
+        invEl.textContent = "动作前：当前词 \"" + st.s + "\"。先预测：排序后的签名是什么？Map 里已经有这个桶了吗？";
+      } else {
+        drawGroup(null, S.plan.fin);
+        invEl.textContent = "全部归桶完毕，共 " + S.plan.fin.buckets.length + " 组。返回 Array.from(groups.values()) 即可。";
+        resEl.textContent = "✓ 分成 " + S.plan.fin.buckets.length + " 组";
+      }
+    } else if (st) {
+      drawConsec(st, null);
+      invEl.textContent = "动作前（Set 已去重，当前 best = " + st.bestBefore + "）：轮到 x = " + st.x +
+        "。先预测：前驱 " + (st.x - 1) + " 在 Set 里吗？该跳过还是开数？";
+    } else {
+      var fc = S.plan.fin;
+      drawConsec(null, fc);
+      invEl.textContent = "遍历完 Set（共 " + S.plan.uniq.length + " 个唯一数）：最长连续段 [" + fc.bestChain.join(",") + "]，长度 " + fc.best + "。";
+      resEl.textContent = "✓ 最长连续长度 = " + fc.best;
+    }
+    backBtn.disabled = S.i === 0;
+    stepBtn.disabled = S.i >= S.plan.acts.length;
+  }
+
+  backBtn.addEventListener("click", function () {
+    if (!S || S.i === 0) return;
+    S.i--;
+    if (logEl.lastChild) logEl.removeChild(logEl.lastChild);
+    render();
+  });
+
+  stepBtn.addEventListener("click", function () {
+    if (!S || S.i >= S.plan.acts.length) return;
+    var st = S.plan.acts[S.i];
+    S.i++;
+    var li = document.createElement("li");
+    li.textContent = st.note;
+    logEl.appendChild(li);
+    render();
+  });
+
+  resetBtn.addEventListener("click", function () {
+    if (lastPick !== null) { start(lastPick); return; }
+    S = null; stepBtn.disabled = true; backBtn.disabled = true;
+    viz.innerHTML = ""; logEl.innerHTML = ""; resEl.textContent = "";
+    invEl.textContent = "已重置。选一个场景。";
+  });
+
+  simPresets(document, function (b) { start(parseInt(b.getAttribute("data-p"), 10)); });
+})();
+</script>
+</main>
+</body>
+</html>
