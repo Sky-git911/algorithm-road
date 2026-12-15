@@ -1,0 +1,451 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0015 · 字符串开场：对撞指针回到本职（344 + 541）</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<p class="kicker">阶段 1 · 字符串 + 双指针 · 课程 0015 · 字符串专题开场（大纲 W5–6）</p>
+<h1>对撞指针回到本职：两端交换 + 按固定长度切段</h1>
+<p class="meta">约 25 分钟（可分两次读完，每次 1 道 Easy）· 前置：<a href="0005-colliding-pointers.html">0005 对撞指针</a>、<a href="0009-reverse-linked-list.html">0009 反转链表</a> ·
+实战：LeetCode 344（Easy）+ 541（Easy）· 大纲对应 <a href="../SYLLABUS.md">SYLLABUS.md</a> W5–6「原地修改 / 局部反转」</p>
+
+<h2>开场：字符串专题，从「反转」起步</h2>
+<p>哈希周之后进入字符串专题。随想录这一章的顺序是：反转 → 替换 → 单词处理 → KMP（只到了解级）→ 重复子串。
+第一课只练「反转」这一块：<strong>344 整体反转</strong>、<strong>541 分段反转</strong>。</p>
+<ul>
+  <li><strong>344 反转字符串</strong>：把一个字符数组原地倒过来——对撞指针最朴素的用法，<strong>两端对称位置互换</strong>；</li>
+  <li><strong>541 反转字符串 II</strong>：每 2k 个字符算一段，只反转每段的前 k 个——把字符串<strong>按固定长度切段</strong>，每段单独处理。</li>
+</ul>
+<p>为什么先练它：下一课的 151「翻转字符串里的单词」是「整体反转一次 + 每个单词再局部反转一次」的组合，
+所以「把下标 [l, r] 这一段倒过来」要练成随取随用的零件。工程锚点：344 就是数组 <code>reverse()</code> 的内部动作；
+541 像<strong>分块处理</strong>——每块固定 2k 条，只动每块的前 k 条。</p>
+
+<div class="keyidea">使命关联：MISSION 里写的成功标准是「Medium 题 20 分钟内盲写无 bug 的 JS 并口述复杂度」。
+这两道都是 Easy，定位不是难题，而是把一个小零件练到<strong>不用想</strong>——以后在 151、3、438 里它会反复出现。</div>
+
+<h2>先点明一件事：JS 的字符串改不动</h2>
+<p>JS 的字符串<strong>不可变</strong>：读得到（<code>s[0]</code>、<code>s.length</code>、<code>s.slice()</code>），写不进。
+执行 <code>s[0] = 'x'</code>（<code>s</code> 是字符串）之后，<code>s</code> 原样不变——非严格模式下这句赋值被<strong>静默忽略</strong>，
+严格模式下直接抛 <code>TypeError</code>（实测：两种模式都不会改成功）。</p>
+<table>
+  <thead><tr><th>题</th><th>力扣给什么</th><th>要什么</th><th>JS 里的做法</th></tr></thead>
+  <tbody>
+    <tr><td>344</td><td>字符<strong>数组</strong></td><td>原地修改、O(1) 额外空间</td><td>直接在传入的数组上交换，不开第二个数组</td></tr>
+    <tr><td>541</td><td>字符串</td><td>返回一个新字符串</td><td>固定三步：<code>split('')</code> 拆成数组 → 在数组上改 → <code>join('')</code> 拼回去</td></tr>
+  </tbody>
+</table>
+
+<div class="pitfall">坑：在 541 里直接对字符串 <code>s</code> 按下标赋值，不会报错（非严格模式），但结果原样返回——
+本地 harness 里除了 k = 1 和单字符，全部会挂。看到「结果等于输入」，先想到这一条。</div>
+
+<h2>344：对撞指针回到本职</h2>
+<p>0005 里两个指针是「搜索者」：每轮要判断移哪一端（移短板），灵魂是<strong>确定地排除</strong>。
+344 里它们不搜索、不判断，每一轮都做同样的三件事——<strong>交换 <code>s[l]</code> 和 <code>s[r]</code> → <code>l++</code> → <code>r--</code></strong>。
+这是对撞指针的本职：两端对称位置互换。这里的「指针」就是两个下标，因为数组可以随机访问。</p>
+<p>对照 206（0009）：链表的节点在内存里不连续，只能改 <code>next</code> 指向；数组连续，首尾一换就完事——比链表还简单。</p>
+<table>
+  <thead><tr><th>决策点</th><th>规则（344）</th></tr></thead>
+  <tbody>
+    <tr><td>初始化</td><td><code>l = 0</code>，<code>r = n - 1</code></td></tr>
+    <tr><td>每轮</td><td>交换 <code>s[l]</code> 与 <code>s[r]</code>，然后 <code>l++</code>、<code>r--</code>——<strong>两个都动</strong>，没有「移哪端」的判断</td></tr>
+    <tr><td>循环条件</td><td><code>l &lt; r</code>：相遇（奇数长度，指向正中间同一个字符）或交错（偶数长度）就停</td></tr>
+    <tr><td>复杂度</td><td>时间 O(n)：每轮搞定两个字符，共 n / 2 轮；空间 O(1)</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">不变量：任何时刻，<code>[0, l)</code> 装着「已经翻好的后半段」，<code>(r, n)</code> 装着「已经翻好的前半段」，<code>[l, r]</code> 是还没动的中间段——每轮中间段两头各少一个。
+以 <code>hello</code> 为例，第一轮之后是 <code>o | e l l | h</code>。</div>
+
+<div class="pitfall">三个坑：
+① <strong>交换不能写成两行直接赋值</strong> <code>s[l] = s[r]; s[r] = s[l];</code>——第二行读到的已经是改过的 <code>s[l]</code>，两格都变成原来的右端。
+用临时变量，或 JS 的一行解构 <code>[s[l], s[r]] = [s[r], s[l]]</code>（右边先整体求值）；
+② <strong>循环条件写 <code>l &lt;= r</code> 不会错</strong>，只是奇数长度时多一次「自己和自己交换」——实测两种写法 7/7 都过。和 59 的 guard 不同，这里的等号不承担正确性，<code>&lt;</code> 只是精确写法；
+③ <strong>原地 ≠ 返回新数组</strong>：<code>return s.slice().reverse()</code> 或 <code>s = s.slice().reverse()</code> 都只是让<strong>局部变量</strong>指向了新数组，调用方手里的原数组一点没变——力扣比对的是调用后的数组本身。</div>
+
+<p><strong>库函数的分寸</strong>（随想录的原则）：题目考的就是反转本身时，别直接 <code>s.reverse()</code>；
+而「交换两个元素」只是解题的一小部分、你也清楚它怎么实现，用语法糖没问题。</p>
+
+<p class="meta" style="margin-top:1.4rem">—— 第一次读到这为止：去做 <a href="../practice/Easy/lc0344-reverse-string.js">344</a>。541 的部分留到下一次。——</p>
+
+<h2>541：按固定长度切段，每段只决定「反转到哪」</h2>
+<p>规则读法：每 <strong>2k</strong> 个字符算一段；每段<strong>只反转前 k 个</strong>，后 k 个原样。最后一段凑不满时分两种：
+剩 <strong>k 到 2k − 1 个</strong>：照旧只反转前 k 个；剩<strong>不足 k 个</strong>：剩多少反转多少。</p>
+<p><a href="https://programmercarl.com/algo/string/0541-reverse-string-ii.html">随想录</a>的点睛之笔：
+不要写一堆逻辑去「数满 2k，再数前 k 个」——让 <code>for</code> 的第三个表达式干这件事，循环头只写一行
+<code>for (let i = 0; i &lt; n; i += 2 * k)</code>，<code>i</code> 就只落在每段的起点上。</p>
+<p>进了循环体之后，每段只需要决定一件事：<strong>反转的右端点</strong>。</p>
+<table>
+  <thead><tr><th>这一段还剩多少（n − i）</th><th>反转哪里</th><th>右端点 r</th></tr></thead>
+  <tbody>
+    <tr><td>≥ 2k</td><td>本段的前 k 个</td><td><code>i + k - 1</code></td></tr>
+    <tr><td>k ～ 2k − 1</td><td>本段的前 k 个，其余原样</td><td><code>i + k - 1</code></td></tr>
+    <tr><td>1 ～ k − 1</td><td>剩下的全部</td><td><code>n - 1</code></td></tr>
+  </tbody>
+</table>
+<p>三种情况合成一句：<code>r = Math.min(i + k - 1, n - 1)</code>——凑得满 k 个时取前者，凑不满时自动落到末尾。
+然后对 <code>[i, r]</code> 做一次 344 的动作（两端交换、向中间走）。建议把「反转 <code>[l, r]</code> 这一段」单独写成一个小函数，344 里练的就是它。</p>
+
+<div class="keyidea">分工（你 59 那道 guard 的教训，换个场景再验一次）——这段代码里有三个边界问题，各归一处、别重复查：
+<strong>循环条件 <code>i &lt; n</code></strong> 管「还有没有下一段」；<strong>步长 <code>i += 2 * k</code></strong> 管「下一段从哪开始」；<strong><code>Math.min(...)</code></strong> 管「这一段反转到哪」。
+循环外面不需要、也不应该再包一层「字符串是否用完」的判断——<code>for</code> 自己已经查了。外面只管循环看不到的那件事。</div>
+
+<div class="pitfall">四个坑：
+① <strong>步长写成 <code>i += k</code></strong>：每 k 个一段全翻，后半段也被翻了（<code>abcdefgh, k=2</code> 会得到 <code>badcfehg</code>）；
+② <strong>整段 2k 全翻</strong>：题目只翻前 k 个（<code>abcdefg, k=2</code> 会得到 <code>dcbagfe</code>）；
+③ <strong>漏掉不足 k 个的尾巴</strong>：只处理「凑得满 k 个」的完整段，尾巴原样留下（<code>abcdefgh, k=3</code> 会得到 <code>cbadefgh</code>）——这种写法 9 条用例只挂 2 条，最容易蒙混过关；
+④ <strong>k 的下限</strong>：若题目允许 <code>k = 0</code>，<code>i += 2 * k</code> 会原地踏步、死循环（实测确认）。数据范围以力扣页面为准，动手前看一眼。</div>
+
+<p>复杂度：时间 O(n)——每个字符最多被交换一次；空间 O(n)——JS 必须拆成字符数组（随想录 C++ 版在可变字符串上做，是 O(1)）。</p>
+
+<h2>亲手走一遍：两端交换 &amp; 分段反转</h2>
+<p>五个预设：344 的奇数长度与偶数长度各一，541 的三种尾段各一（完整段 + 尾段、不足 k 的尾巴、k 比整串还长）。<strong>每帧都是动作前状态</strong>——
+点「下一步」前先预测：344 这一轮交换哪两个字符、交换后 <code>l</code>、<code>r</code> 落在哪；541 这一段反转到哪个下标、右端点取的是哪一个。</p>
+
+<div class="sim no-print">
+  <div class="sim-controls">
+    <span>场景：
+      <button class="btn tgt" type="button" data-p="0">344 hello（5，奇数）</button>
+      <button class="btn tgt" type="button" data-p="1">344 abcdef（6，偶数）</button>
+      <button class="btn tgt" type="button" data-p="2">541 abcdefg k=2</button>
+      <button class="btn tgt" type="button" data-p="3">541 abcdefgh k=3</button>
+      <button class="btn tgt" type="button" data-p="4">541 abcde k=10</button>
+    </span>
+    <button class="btn" type="button" id="backbtn" disabled>上一步</button>
+    <button class="btn btn-primary" type="button" id="stepbtn" disabled>下一步</button>
+    <button class="btn" type="button" id="resetbtn">重置</button>
+  </div>
+  <div id="simviz"></div>
+  <div class="sim-note" id="invariant">先选一个场景。（344：l、r 是两个下标；541：深框 = 本段要反转的范围，浅底 = 本段保持原样的部分）</div>
+  <ol class="sim-log" id="simlog"></ol>
+  <p class="sim-result" id="simres"></p>
+</div>
+
+<h2>检查站：五道题</h2>
+
+<div class="quiz" data-quiz>
+<script type="application/json">
+{
+  "questions": [
+    {
+      "q": "344 反转字符串的循环条件为什么写 l < r，而不是 l <= r？",
+      "options": [
+        { "t": "偶数长度时两个下标必须错过去", "why": "错。交错只是偶数长度时循环结束时的「结果」，不是条件写 < 的原因；真正要避开的是相等时那次多余的自交换。" },
+        { "t": "写成小于等于会让数组越界报错", "why": "错。l <= r 时访问的仍是合法下标（相等时就是中间那一个），不会越界，只是多做一次没有意义的交换。" },
+        { "t": "奇数长度时正中间的字符不用动", "why": "对。奇数长度时 l 与 r 最后指向同一个字符（正中间那个），它反转后位置不变，自己和自己交换是白跑一轮；写 <= 结果也对，只是多一轮。" },
+        { "t": "等于时交换会把整个结果翻回去", "why": "错。相等时交换的是同一个位置，数组不会发生任何变化，更不会把结果翻回去。" }
+      ],
+      "answer": 2
+    },
+    {
+      "q": "在 JS 里对字符串执行 s[0] = 'x'（s 是字符串），之后 s 会怎样？",
+      "options": [
+        { "t": "不会变：字符串改不了这一格", "why": "对。JS 字符串不可变：读得到（s[0]、s.length），写不进——非严格模式下这句赋值被静默忽略，严格模式下抛 TypeError。所以 541 要先拆成字符数组再改。" },
+        { "t": "整串都被清空只剩下那个字符", "why": "错。这句赋值不会清空字符串；要么原样不动，要么在严格模式下抛错中断。" },
+        { "t": "自动转成数组以后再换第一格", "why": "错。JS 不会把字符串悄悄转成数组；想按下标改，必须自己用 split 或 Array.from 拆成数组。" },
+        { "t": "第一个位置被换成新给的字符", "why": "错。字符串没有可写的下标，这句赋值不产生任何效果（或直接抛错），第一格保持原样。" }
+      ],
+      "answer": 0
+    },
+    {
+      "q": "541 里让 i 每次加 2 * k 而不是逐个加 1，好处是什么？",
+      "options": [
+        { "t": "每次循环少比较一半的字符", "why": "错。步长大不等于比较次数减半——该访问的字符还是会被访问，省掉的是「在段内逐格计数」那一层逻辑。" },
+        { "t": "防止下标超出字符串的长度", "why": "错。越不越界由循环条件 i < n 和右端点的 min 负责，与步长大小无关。" },
+        { "t": "让最后一段也恰好凑满长度", "why": "错。最后一段凑不凑得满由输入长度决定，步长改不了它；尾部不足时靠右端点那句 min 来兜。" },
+        { "t": "i 直接跳到每一段的起点", "why": "对。题目按每 2k 个字符分段，步长写成 2 * k 后 i 只停在 0、2k、4k……这些段起点上，不必再设计数器去「数满 2k 再数前 k 个」。" }
+      ],
+      "answer": 3
+    },
+    {
+      "q": "541 每段反转的右端点写 Math.min(i + k - 1, n - 1)，其中 n - 1 这个分支管的是哪种情况？",
+      "options": [
+        { "t": "这一段剩下的字符恰好两个 k", "why": "错。恰好 2k 个是一段最完整的情况：前 k 个反转、后 k 个原样，右端点是 i + k - 1。" },
+        { "t": "这一段剩下的字符不足 k 个", "why": "对。此时 i + k - 1 已经越过末尾，说明这一段凑不满 k 个——题目要求剩余少于 k 个时全部反转，所以取 n - 1（最后一个下标）。" },
+        { "t": "这一段剩下的字符恰好一个 k", "why": "错。恰好剩 k 个时 i + k - 1 与 n - 1 的值相同，翻的就是这 k 个；只有不足 k 个时才真正靠 n - 1 截断。" },
+        { "t": "这一段剩下的字符不足两个 k", "why": "错。剩余在 k 到 2k - 1 个之间时，i + k - 1 仍不超过 n - 1，右端点照旧是 i + k - 1（只翻前 k 个），轮不到 n - 1 出面。" }
+      ],
+      "answer": 1
+    },
+    {
+      "q": "541 写成 for (let i = 0; i < n; i += 2 * k) 之后，循环外面还要不要再加一句「字符串是否已经用完」的判断？",
+      "options": [
+        { "t": "要加：否则最后一段会被漏过去", "why": "错。最后一段进不进循环由 i < n 决定：只要起点还在字符串内就会处理；外面多加一句判断也改变不了这件事。" },
+        { "t": "不用：右端点那一句已经挡住了", "why": "错。结论对、理由错：右端点的 min 管的是「这一段反转到哪」，管不了「还有没有下一段」——后者是循环条件的活。" },
+        { "t": "不用：i 小于长度已经查过了", "why": "对。这正是你 59 那道 guard 的分工换了个场景：循环条件 i < n 已经在查「还有没有下一段」，i 越界时循环体一次都不执行；外面只管循环看不到的那件事——这一段反转到哪。" },
+        { "t": "要加：不然步长会越过末尾字符", "why": "错。步长越过后 i ≥ n，循环条件为假、体面退出；它连循环体都进不去，更不会访问越界下标。" }
+      ],
+      "answer": 2
+    }
+  ]
+}
+</script>
+</div>
+
+<h2>实战</h2>
+<div class="task">
+  <p>两道都是 Easy，按节奏<strong>分两次做</strong>（每次 1 道新题 + 至多 2 道到期复习）：</p>
+  <ul>
+    <li><strong>344 反转字符串</strong>（先做）：
+    <a href="../practice/Easy/lc0344-reverse-string.js">practice/Easy/lc0344</a> →
+    提交<a href="https://leetcode.cn/problems/reverse-string/">力扣 344</a>。
+    动笔前先口述：长度是奇数时正中间的字符动不动、循环条件为什么是 <code>l &lt; r</code>。
+    harness 比对的是<strong>调用之后的数组本身</strong>，只返回新数组不改原数组的写法会全部挂掉。</li>
+    <li><strong>541 反转字符串 II</strong>（下一次）：
+    <a href="../practice/Easy/lc0541-reverse-string-ii.js">practice/Easy/lc0541</a> →
+    提交<a href="https://leetcode.cn/problems/reverse-string-ii/">力扣 541</a>。
+    动笔前先口述：右端点那句 <code>Math.min</code> 怎么一句盖住题面的三种情况。建议把「反转 [l, r] 一段」写成小函数复用。</li>
+  </ul>
+  <details class="problem">
+    <summary>📋 完整题面 · 344 反转字符串（Easy）</summary>
+    <p>编写一个函数，其作用是将输入的字符串反转过来。输入字符串以字符数组 <code>s</code> 的形式给出。</p>
+    <p>不要给另外的数组分配额外的空间，你必须<strong>原地修改输入数组</strong>、使用 O(1) 的额外空间解决这一问题。</p>
+    <p>你可以假设数组中的所有字符都是 ASCII 码表中的可打印字符。</p>
+    <pre>示例 1：s = ["h","e","l","l","o"]     → ["o","l","l","e","h"]
+示例 2：s = ["H","a","n","n","a","h"]  → ["h","a","n","n","a","H"]</pre>
+    <p>提示（以力扣页面为准）：1 ≤ s.length ≤ 10⁵；<code>s[i]</code> 都是 ASCII 码表中的可打印字符。</p>
+  </details>
+  <details class="problem">
+    <summary>📋 完整题面 · 541 反转字符串 II（Easy）</summary>
+    <p>给定一个字符串 <code>s</code> 和一个整数 <code>k</code>，从字符串开头算起，每计数至 <code>2k</code> 个字符，就反转这 <code>2k</code> 个字符中的前 <code>k</code> 个字符。</p>
+    <p>如果剩余字符少于 <code>k</code> 个，则将剩余字符全部反转。</p>
+    <p>如果剩余字符小于 <code>2k</code> 但大于或等于 <code>k</code>，则反转前 <code>k</code> 个字符，其余字符保持原样。</p>
+    <pre>输入：s = "abcdefg", k = 2
+输出："bacdfeg"</pre>
+    <p>提示（力扣页面我抓不到，按随想录原文与常见版本转述，<strong>动手前请打开页面核对一次</strong>）：
+    1 ≤ s.length ≤ 10⁴；<code>s</code> 仅由小写英文字母组成；<code>k</code> 的范围请以页面为准——若下限允许 <code>k = 0</code>，<code>i += 2 * k</code> 会原地踏步，需要先处理。</p>
+  </details>
+</div>
+
+<h2>延伸</h2>
+<p><strong>Primary source</strong>：<a href="https://programmercarl.com/algo/string/0344-reverse-string.html">随想录 · 344 反转字符串</a>、
+<a href="https://programmercarl.com/algo/string/0541-reverse-string-ii.html">随想录 · 541 反转字符串 II</a>、
+<a href="https://programmercarl.com/algo/string/">随想录 · 字符串章目录</a>。</p>
+<p>随想录的 JS 版把「各走一步再比较」压进了循环条件里（前自增写法，<code>l</code> 从 −1、<code>r</code> 从 <code>n</code> 起步）。
+我用脚本代了长度 0 到 12 的字符串，结果全对——它和摊开写等价。实战建议先写摊开的三步形态（交换、<code>l++</code>、<code>r--</code>），压缩写法读懂即可。
+这和你 128 那次 <code>cur++</code> 的教训同源：<strong>把两件事压进一个表达式之前，先想清楚谁先求值</strong>。</p>
+<p>复杂度：344 时间 O(n)、空间 O(1)；541 时间 O(n)、空间 O(n)（JS 的字符数组）。</p>
+<table>
+  <thead><tr><th>课</th><th>模型</th><th>题</th></tr></thead>
+  <tbody>
+    <tr><td>0015</td><td>对撞指针回到本职：整体反转 + 按固定长度切段</td><td>344、541（本课）</td></tr>
+    <tr><td>0016</td><td>整体反转 + 局部反转</td><td>151 翻转字符串里的单词（Medium）；卡码 55 右旋转字符串（选做）</td></tr>
+    <tr><td>0017</td><td>KMP（了解级）</td><td>28 找出字符串中第一个匹配项的下标（Medium）；459 重复的子字符串（选做）</td></tr>
+    <tr><td>0018</td><td>滑动窗口进阶 + 哈希</td><td>3 无重复字符的最长子串、438 找到字符串中所有字母异位词（Hot100 滑窗组）</td></tr>
+    <tr><td>选做</td><td>时间充裕时自选练手</td><td>卡码 54 替换数字、18 四数之和、42 接雨水（Hard）</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">这一课最值钱的两句话：<strong>JS 字符串改不动，要改就先拆成数组；让 for 的步长去切段，每段只决定「处理到哪」</strong>。
+哪一步的边界拿不准，或者想对比一下 344 的几种写法——随时问老师。</div>
+
+<nav class="lesson-nav">
+  <a href="0014-group-anagrams-and-longest-consecutive.html">← 0014 哈希周收官（49 + 128）</a>
+  <span class="disabled">下一课 0016 · 整体反转 + 局部反转（151，未解锁）</span>
+</nav>
+
+<footer>
+<p>algorithm-road · 阶段 1 · 字符串 + 双指针 · 2026-12-15 · 打卡由 agent 记账。</p>
+</footer>
+
+<script src="../assets/sim.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+(function () {
+  "use strict";
+  var PRESETS = [
+    { kind: "r", s: "hello" },
+    { kind: "r", s: "abcdef" },
+    { kind: "k", s: "abcdefg", k: 2 },
+    { kind: "k", s: "abcdefgh", k: 3 },
+    { kind: "k", s: "abcde", k: 10 },
+  ];
+  var el = function (id) { return document.getElementById(id); };
+  var viz = el("simviz"), invEl = el("invariant"), logEl = el("simlog"), resEl = el("simres");
+  var stepBtn = el("stepbtn"), backBtn = el("backbtn"), resetBtn = el("resetbtn");
+  var S = null, lastPick = null;
+
+  // 黑盒：预先算好每一步（帧 = 动作前状态），页面不展示求解代码
+  function planReverse(p) {
+    var a = p.s.split(""), acts = [], l = 0, r = a.length - 1, n = 0;
+    while (l < r) {
+      var after = a.slice();
+      after[l] = a[r];
+      after[r] = a[l];
+      n++;
+      acts.push({
+        l: l, r: r, chars: a.slice(), n: n,
+        note: "第 " + n + " 次交换：s[" + l + "]（" + a[l] + "）↔ s[" + r + "]（" + a[r] + "）→ [" +
+          after.join(",") + "]；然后 l → " + (l + 1) + "，r → " + (r - 1),
+      });
+      a = after;
+      l++;
+      r--;
+    }
+    return { acts: acts, fin: { chars: a, l: l, r: r, swaps: n, met: l === r } };
+  }
+
+  function planSeg(p) {
+    var a = p.s.split(""), n = a.length, k = p.k, acts = [], rev = [], segs = 0, i, j;
+    for (i = 0; i < n; i++) rev.push(false);
+    for (i = 0; i < n; i += 2 * k) {
+      var r = Math.min(i + k - 1, n - 1);
+      var rem = n - i;
+      var segEnd = Math.min(i + 2 * k, n) - 1;
+      var kindText = rem >= 2 * k
+        ? "完整的一段（还剩 " + rem + " ≥ 2k）"
+        : rem >= k
+          ? "尾段（k ≤ 还剩 " + rem + " < 2k）"
+          : "尾段（还剩 " + rem + " < k，全部反转）";
+      var part = a.slice(i, r + 1);
+      var flipped = part.slice().reverse();
+      acts.push({
+        i: i, r: r, segEnd: segEnd, chars: a.slice(), rev: rev.slice(),
+        note: "第 " + (segs + 1) + " 段：i=" + i + "，" + kindText + " → 反转 [" + i + ".." + r + "]：" +
+          part.join("") + " → " + flipped.join("") + "；然后 i → " + (i + 2 * k),
+      });
+      for (j = i; j <= r; j++) rev[j] = true;
+      a = a.slice(0, i).concat(flipped, a.slice(r + 1));
+      segs++;
+    }
+    return { acts: acts, fin: { chars: a, rev: rev, segs: segs } };
+  }
+
+  function start(idx) {
+    lastPick = idx;
+    var p = PRESETS[idx];
+    S = { p: p, plan: p.kind === "r" ? planReverse(p) : planSeg(p), i: 0 };
+    logEl.innerHTML = ""; resEl.textContent = "";
+    render();
+  }
+
+  function cell(v, mk, cls, wide) {
+    return '<div class="cell ' + (cls || "") + '" style="width:' + (wide || "2.6rem") + ';">' +
+      '<div class="v">' + v + '</div><div class="mk">' + (mk || "") + "</div></div>";
+  }
+  function row(label, html) {
+    return '<div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;margin:0.3rem 0;">' +
+      '<span style="font-family:var(--mono);font-size:0.78rem;width:3.4rem;color:var(--accent);font-weight:700;">' + label + "</span>" + html + "</div>";
+  }
+  function indexRow(n) {
+    var html = "", i;
+    for (i = 0; i < n; i++) {
+      html += '<div class="cell" style="width:2.6rem;"><div class="v" style="background:transparent;border-color:transparent;color:#999;">' +
+        i + '</div><div class="mk"></div></div>';
+    }
+    return html;
+  }
+
+  function drawReverse(st, fin) {
+    var chars = fin ? fin.chars : st.chars;
+    var l = fin ? fin.l : st.l, r = fin ? fin.r : st.r;
+    var html = "";
+    chars.forEach(function (ch, idx) {
+      var cls = "", mk = "";
+      if (fin) {
+        cls = "found";
+        mk = fin.met && idx === l ? "中间没动" : "已换";
+      } else if (idx < l || idx > r) {
+        cls = "ltz"; mk = "已换";
+      } else if (idx === l) {
+        cls = "in last-mid"; mk = "l";
+      } else if (idx === r) {
+        cls = "in last-mid"; mk = "r";
+      }
+      html += cell(ch, mk, cls);
+    });
+    viz.innerHTML = row("s", html) + row("下标", indexRow(chars.length));
+  }
+
+  function drawSeg(st, fin) {
+    var chars = fin ? fin.chars : st.chars;
+    var rev = fin ? fin.rev : st.rev;
+    var html = "";
+    chars.forEach(function (ch, idx) {
+      var cls = "", mk = "";
+      if (fin) {
+        cls = rev[idx] ? "found" : "";
+        mk = rev[idx] ? "反转过" : "原样";
+      } else if (idx < st.i) {
+        cls = "ltz"; mk = rev[idx] ? "反转过" : "原样";
+      } else if (idx <= st.r) {
+        cls = "in last-mid";
+        mk = idx === st.i ? "i" : (idx === st.r ? "r" : "");
+      } else if (idx <= st.segEnd) {
+        cls = "in"; mk = "原样";
+      }
+      html += cell(ch, mk, cls);
+    });
+    viz.innerHTML = row("s", html) + row("下标", indexRow(chars.length));
+  }
+
+  function render() {
+    if (!S) { viz.innerHTML = ""; return; }
+    var st = S.plan.acts[S.i];
+    resEl.textContent = "";
+    if (S.p.kind === "r") {
+      if (st) {
+        drawReverse(st, null);
+        invEl.textContent = "动作前：l = " + st.l + "，r = " + st.r +
+          "。先预测：这一轮交换哪两个字符？交换后 l、r 各走到哪？";
+      } else {
+        var f = S.plan.fin;
+        drawReverse(null, f);
+        invEl.textContent = f.met
+          ? "l 与 r 在下标 " + f.l + " 相遇（奇数长度：正中间的字符自始至终没动）。结果：[" +
+            f.chars.join(",") + "]，共 " + f.swaps + " 次交换。"
+          : "l = " + f.l + " 越过了 r = " + f.r + "（偶数长度：每个字符都恰好交换了一次）。结果：[" +
+            f.chars.join(",") + "]，共 " + f.swaps + " 次交换。";
+        resEl.textContent = "✓ 反转完成，共 " + f.swaps + " 次交换";
+      }
+    } else if (st) {
+      drawSeg(st, null);
+      var rem = S.p.s.length - st.i;
+      invEl.textContent = "动作前：i = " + st.i + "，k = " + S.p.k + "。从 i 起还剩 " + rem +
+        " 个字符，本段是下标 " + st.i + " 到 " + st.segEnd + "。先预测：这一段反转到哪个下标？右端点取 i + k - 1 还是 n - 1？";
+    } else {
+      var g = S.plan.fin;
+      drawSeg(null, g);
+      invEl.textContent = "全部处理完：" + S.p.s + " → " + g.chars.join("") + "（k = " + S.p.k + "，共 " +
+        g.segs + " 段）" + (S.p.k >= S.p.s.length ? "。k 比整串还长，一段就是整串。" : "。") +
+        "绿色 = 反转过的位置。";
+      resEl.textContent = "✓ 返回 " + g.chars.join("");
+    }
+    backBtn.disabled = S.i === 0;
+    stepBtn.disabled = S.i >= S.plan.acts.length;
+  }
+
+  backBtn.addEventListener("click", function () {
+    if (!S || S.i === 0) return;
+    S.i--;
+    if (logEl.lastChild) logEl.removeChild(logEl.lastChild);
+    render();
+  });
+
+  stepBtn.addEventListener("click", function () {
+    if (!S || S.i >= S.plan.acts.length) return;
+    var st = S.plan.acts[S.i];
+    S.i++;
+    var li = document.createElement("li");
+    li.textContent = st.note;
+    logEl.appendChild(li);
+    render();
+  });
+
+  resetBtn.addEventListener("click", function () {
+    if (lastPick !== null) { start(lastPick); return; }
+    S = null; stepBtn.disabled = true; backBtn.disabled = true;
+    viz.innerHTML = ""; logEl.innerHTML = ""; resEl.textContent = "";
+    invEl.textContent = "已重置。选一个场景。";
+  });
+
+  simPresets(document, function (b) { start(parseInt(b.getAttribute("data-p"), 10)); });
+})();
+</script>
+</main>
+</body>
+</html>
