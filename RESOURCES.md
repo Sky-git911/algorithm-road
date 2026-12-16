@@ -13,7 +13,7 @@
 - [代码随想录 · 哈希表章](https://programmercarl.com/algo/hash-table/)
   **已抓取目录**（2026-11-30）：哈希表理论基础 → 242 有效的字母异位词 → 349 两个数组的交集 → 202 快乐数 → 1 两数之和 → 454 四数相加II → 383 赎金信 → 15 / 18 三数、四数之和（双指针复习）→ 总结篇。选结构口诀（原文大意）：先判断题目需要的是「是否出现」「出现次数」还是「键值映射」，再选 Set、Map 或数组，别一见到查找就上 Map。子页 slug 形如 `0242-valid-anagram.html`。
 - [代码随想录 · 字符串章](https://programmercarl.com/algo/string/)
-  **已抓取目录**（2026-12-14）：反转字符串（344）→ 反转字符串II（541）→ 替换数字（卡码 54）→ 翻转字符串里的单词（151）→ 右旋转字符串（卡码 55）→ 实现strStr()（28）→ 重复的子字符串（459）→ 总结篇。子页 slug 形如 `0344-reverse-string.html`。两道卡码题是 ACM 输入输出模式（MISSION 里 out-of-scope）：本地只写函数，设为选做。
+  **已抓取目录**（2026-12-14）：反转字符串（344）→ 反转字符串II（541）→ 替换数字（卡码 54）→ 翻转字符串里的单词（151）→ 右旋转字符串（卡码 55）→ 实现strStr()（28）→ 重复的子字符串（459）→ 总结篇。子页 slug 形如 `0344-reverse-string.html`。已核实的子页（2026-12-16）：344 / 541 / 151 为「题号-英文题名」；28 的新站地址是 `0028-find-the-index-of-the-first-occurrence-in-a-string.html`（旧地址 `https://programmercarl.com/0028.实现strStr.html` 会跳转过去，不要猜成 `0028-implement-strstr`）。两道卡码题是 ACM 输入输出模式（MISSION 里 out-of-scope）：本地只写函数，设为选做。
 - [代码随想录 · 双指针章](https://programmercarl.com/algo/two-pointers/)
   **已抓取目录**（2026-12-14）：跨章回顾页，没有新题——数组中的双指针（27）、字符串中的双指针（344、卡码 54、151）、链表中的双指针（206、19、160、142）、哈希表中的双指针（15、18）→ 双指针总结。其中 160 的页面 slug 以 `interview-` 开头、不是题号形式。Use for: 字符串周收尾做方法论总结时的 primary source。
 - [代码随想录 · LeetCode Hot100](https://programmercarl.com/hot100/)

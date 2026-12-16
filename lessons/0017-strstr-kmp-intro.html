@@ -1,0 +1,442 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0017 · 找出第一个匹配项（28）：失配时不从头再来 · KMP（了解级）</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<p class="kicker">阶段 1 · 字符串 + 双指针 · 课程 0017</p>
+<h1>失配时不从头再来：先写暴力，再看 KMP 省掉了什么</h1>
+<p class="meta">约 25 分钟 · 定位：<strong>了解级</strong>（必做 = 暴力法；KMP 的代码是选做）·
+实战：LeetCode 28 找出字符串中第一个匹配项的下标（Medium）· 大纲对应 <a href="../SYLLABUS.md">SYLLABUS.md</a> W5–6「KMP（了解）」</p>
+
+<h2>开场：这一课的及格线</h2>
+<p>题意一句话：在文本串 <code>haystack</code> 里，找出模式串 <code>needle</code> 第一次出现的位置；找不到返回 −1。</p>
+<p>JS 里一行 <code>haystack.indexOf(needle)</code> 就能过。但题目考的就是「查找」本身，所以别用它交差。
+这是字符串专题里唯一一道「了解级」：<strong>不要求背下 KMP 的代码</strong>，要求是两句话——
+<a href="https://programmercarl.com/algo/string/">随想录字符串章导读</a>的原话：「能说清前缀表记录了什么，以及不匹配时为什么这样回退」。</p>
+
+<div class="keyidea">使命关联：MISSION 把数学证明划在了范围之外，所以这一课不证明 KMP 为什么对，只让你在一个具体例子上<strong>亲眼看到</strong>它省掉了什么。
+工程锚点：浏览器里的查找、<code>indexOf</code>、<code>includes</code>，底层都是这一类「在一段文本里找一段模式」。</div>
+
+<h2>① 先写暴力法（必做）</h2>
+<p>做法只有一种：每一个起点都试一遍。</p>
+<table>
+  <thead><tr><th>决策点</th><th>规则（暴力法）</th></tr></thead>
+  <tbody>
+    <tr><td>起点范围</td><td><code>start</code> 从 0 到「模式串还能放得下」的最后一个位置：起点 + 模式串长度 ≤ 文本长度（贴着末尾也要算）</td></tr>
+    <tr><td>每个起点</td><td>模式串从头逐个字符比；中途有一个不等，立刻换下一个起点</td></tr>
+    <tr><td>返回</td><td>全部相等 → 返回这个起点；所有起点都失败 → 返回 −1</td></tr>
+  </tbody>
+</table>
+<p>复杂度：最坏<strong>O(n × m)</strong>（n 是文本长度，m 是模式串长度）。最坏的形状是：文本全是 a，模式串是很多个 a 加最后一个 b。
+实测力扣数据范围下的这种形状（文本 10⁴ 个 a，模式串 5000 个 a 加 b）：字符比较 <strong>25,005,000 次</strong>，本地约 130ms——能过，但很浪费。</p>
+
+<div class="pitfall">两个坑：① 起点范围少算一个（写成「起点 + 模式串长度 &lt; 文本长度」），匹配项贴着末尾时就找不到；
+② 找到之后返回的是<strong>起点</strong>，不是比过的字符个数。</div>
+
+<h2>② 暴力法浪费在哪</h2>
+<p>用随想录的例子：文本 <code>aabaabaafa</code>，模式 <code>aabaaf</code>。跑一下就能看到过程：</p>
+<pre>node tools/kmp-trace.js aabaaf aabaabaafa</pre>
+<table>
+  <thead><tr><th>暴力法的四个起点</th><th>结果</th></tr></thead>
+  <tbody>
+    <tr><td>起点 0</td><td>比了 6 次，到模式下标 5 失败（文本 b 对模式 f）</td></tr>
+    <tr><td>起点 1</td><td>比了 2 次，失败</td></tr>
+    <tr><td>起点 2</td><td>比了 1 次，失败</td></tr>
+    <tr><td>起点 3</td><td>比了 6 次，命中</td></tr>
+  </tbody>
+</table>
+<p>一共 15 次比较，文本下标退回去重比了两次。浪费在起点 0 那一趟：<strong>它已经知道文本的前 5 个字符是 a、a、b、a、a</strong>，
+可换起点时这条信息被整个扔掉，又从文本下标 1 一个一个重新比。</p>
+
+<h2>③ 前缀表：模式串自带的一张说明书</h2>
+<p>先不看文本，只看模式串。对它的每一段问同一个问题：<strong>这一段的开头和这一段的结尾，最多能重合多长？</strong>（不能是整段。）</p>
+<table>
+  <thead><tr><th>模式串的前几个字符</th><th>开头与结尾的重合</th><th>记下来</th></tr></thead>
+  <tbody>
+    <tr><td><code>a</code></td><td>没有（不能是整段）</td><td>0</td></tr>
+    <tr><td><code>aa</code></td><td>开头的 a = 结尾的 a</td><td>1</td></tr>
+    <tr><td><code>aab</code></td><td>没有</td><td>0</td></tr>
+    <tr><td><code>aaba</code></td><td>开头的 a = 结尾的 a</td><td>1</td></tr>
+    <tr><td><code>aabaa</code></td><td>开头的 aa = 结尾的 aa</td><td>2</td></tr>
+    <tr><td><code>aabaaf</code></td><td>没有</td><td>0</td></tr>
+  </tbody>
+</table>
+<p>记下来的这一行 <code>[0, 1, 0, 1, 2, 0]</code> 就是前缀表（随想录叫它 <code>next</code> 数组，这是「不减一」的版本）。
+它<strong>只跟模式串有关</strong>：换一段文本，表不用重算。<code>node tools/kmp-trace.js aabaaf</code> 打印的就是这张表。</p>
+
+<h2>④ 失配时怎么用：KMP 的全部内容就这一步</h2>
+<p>KMP 用两个下标：<code>i</code> 走文本，<code>j</code> 走模式串（也表示「模式串已经对上了几个」）。规矩只有一条：<strong><code>i</code> 只往前走，不回头</strong>。</p>
+<p>回到例子。<code>i</code> 走到 5 时，<code>j</code> 是 5：文本的第 6 个字符 b，对模式的第 6 个字符 f，不等。</p>
+<table>
+  <thead><tr><th>想一想</th><th>答案</th></tr></thead>
+  <tbody>
+    <tr><td>此刻已经对上了几个？</td><td>5 个：文本下标 0 到 4 的 a、a、b、a、a，等于模式串的前 5 个字符</td></tr>
+    <tr><td>这 5 个字符的开头和结尾最多重合几个？</td><td>查表：<code>aabaa</code> 那一格是 2。意思是文本刚对上的结尾 a、a，正好等于模式串的开头 a、a</td></tr>
+    <tr><td>所以能省掉什么？</td><td>模式串的开头那 2 个已经在位置上对好了，不必退回文本重比。让 <code>j</code> 跳到 2，拿模式的第 3 个字符（下标 2）接着和文本下标 5 比：b 对 b，相等</td></tr>
+  </tbody>
+</table>
+<p>之后 <code>i</code> 继续往前，到下标 8 全部对上，起点 = 8 − 6 + 1 = 3。全程比较 <strong>10 次</strong>，<code>i</code> 一次都没有回头。
+为什么 <code>i</code> 不用回头：接下来要比的是文本下标 <code>i</code>，而模式串能从哪个位置接着比，只取决于<strong>它的开头有多少已经躺在文本里对好了</strong>——表里记的正是这个数，取最长的那个重合，就是最不浪费的位置。</p>
+
+<div class="keyidea">一句话：<strong>失配时，「已经对上的那段」的结尾如果能接上模式串的开头，就只退 <code>j</code>、不退 <code>i</code>。</strong>
+查表查的是哪一格：已经对上 <code>j</code> 个（模式串下标 0 到 <code>j − 1</code>），所以查的是 <code>next[j − 1]</code>，不是 <code>next[j]</code>。如果跳过去之后还不等，再查一次表，直到相等或 <code>j</code> 降到 0。</div>
+
+<div class="pitfall">坑：最坏形状（文本 8 个 a 加一个 b，模式 <code>aaab</code>）上，暴力法换了 4 次起点、比了 24 次；KMP 比了 14 次。
+放到力扣的数据范围上是 25,005,000 次对 15,000 次——后者正好是 n + m。暴力法能过，是因为力扣的 n、m 都只有 10⁴。</div>
+
+<h2>⑤ 选做：把它写成代码</h2>
+<p>结构永远是两段：先给<strong>模式串</strong>建表（只跟模式串有关），再带着表去匹配。匹配那一段就是上面那一条规矩。
+建表那一段的本质是「模式串自己和自己比」，同样用这张表——三个分支（初始化 / 不等就退 / 相等就加一）不要求背，写完用
+<code>node tools/kmp-trace.js &lt;模式串&gt;</code> 的输出逐格核对。常见错写在本地 harness 里都会现形：查表查成了 <code>next[j]</code>；命中时返回 <code>i</code> 而不是 <code>i − m + 1</code>。</p>
+
+<h2>亲手走一遍：暴力 → 前缀表 → KMP</h2>
+<p>五个预设。<strong>每帧都是动作前状态</strong>——点「下一步」前先预测：暴力法这一趟能比到模式下标几；前缀表这一段开头和结尾重合几个；KMP 这一对字符等不等、不等的话 <code>j</code> 跳到几。</p>
+
+<div class="sim no-print">
+  <div class="sim-controls">
+    <span>场景：
+      <button class="btn tgt" type="button" data-p="0">暴力法 · 例子</button>
+      <button class="btn tgt" type="button" data-p="1">暴力法 · 最坏形状</button>
+      <button class="btn tgt" type="button" data-p="2">前缀表 · aabaaf</button>
+      <button class="btn tgt" type="button" data-p="3">KMP · 例子</button>
+      <button class="btn tgt" type="button" data-p="4">KMP · 最坏形状</button>
+    </span>
+    <button class="btn" type="button" id="backbtn" disabled>上一步</button>
+    <button class="btn btn-primary" type="button" id="stepbtn" disabled>下一步</button>
+    <button class="btn" type="button" id="resetbtn">重置</button>
+  </div>
+  <div id="simviz"></div>
+  <div class="sim-note" id="invariant">先选一个场景。（上排 = 文本，下排 = 模式串；模式串整行可以左右挪，挪到哪由当时的起点或 j 决定）</div>
+  <ol class="sim-log" id="simlog"></ol>
+  <p class="sim-result" id="simres"></p>
+</div>
+
+<h2>检查站：五道题</h2>
+
+<div class="quiz" data-quiz>
+<script type="application/json">
+{
+  "questions": [
+    {
+      "q": "暴力法在最坏形状上（文本全是 a，模式串是很多个 a 加一个 b）慢，根本原因是什么？",
+      "options": [
+        { "t": "字符串的比较必须逐个字符来进行", "why": "错。逐个比较本身不慢——KMP 也是逐个比。慢的是同样的字符被比了很多遍。" },
+        { "t": "每个起点都把对过的字符重比一遍", "why": "对。每换一个起点，文本下标就退回去，上一趟已经对过的字符又被比一次；起点数乘上每个起点要比的次数，就是 n × m。" },
+        { "t": "模式串的最后一个字符总是比不到", "why": "错。恰恰相反，最坏形状里每个起点都要一路比到模式串最后一个字符才失败。" },
+        { "t": "起点的个数比整个文本的长度还多", "why": "错。起点最多只有文本长度那么多，而且越靠后的起点能放模式串的位置越少。" }
+      ],
+      "answer": 1
+    },
+    {
+      "q": "前缀表里记的 next[i]，说的是模式串哪一段的什么信息？",
+      "options": [
+        { "t": "开头到下标 i 这段：字符一共有多少个", "why": "错。这一段有几个字符是 i + 1，不用查表；表里记的不是长度本身。" },
+        { "t": "文本串里下标 i 之前：匹配过几个字符", "why": "错。前缀表只跟模式串有关，跟文本没有关系；换一段文本，表不用重算。" },
+        { "t": "开头到下标 i 这段：和文本重合有多长", "why": "错。同上，表是在拿到文本之前、只看模式串算出来的，不可能记着和某段文本的重合。" },
+        { "t": "开头到下标 i 这段：首尾最长重合长度", "why": "对。next[i] = 模式串从开头到下标 i 的这一段，它的开头和结尾最长能重合多少（不能是整段）。aabaa 的答案是 2。" }
+      ],
+      "answer": 3
+    },
+    {
+      "q": "模式串 aabaaf 的前缀表（不减一）是哪一个？",
+      "options": [
+        { "t": "0 1 0 1 2 0", "why": "对。a 是 0；aa 重合 a，是 1；aab 是 0；aaba 重合 a，是 1；aabaa 重合 aa，是 2；aabaaf 首尾 f 和 a 不同，是 0。" },
+        { "t": "0 1 0 1 1 0", "why": "错。aabaa 的开头和结尾能重合 aa（两个），不是 1。" },
+        { "t": "0 0 1 0 1 2", "why": "错。顺序乱了：aa 的重合是 1，aab 是 0，最后一段 aabaaf 是 0 而不是 2。" },
+        { "t": "0 1 0 1 2 2", "why": "错。最后一段 aabaaf 的开头是 a、结尾是 f，重合是 0。" }
+      ],
+      "answer": 0
+    },
+    {
+      "q": "文本 aabaabaafa、模式 aabaaf：文本下标 5（b）对上模式下标 5（f）时失配。接下来怎么做？",
+      "options": [
+        { "t": "文本下标退回到 1，j 归零重新比", "why": "错。那是暴力法：把已经对过的信息扔掉从头再来。" },
+        { "t": "文本下标不动，j 跳到 1 接着比", "why": "错。跳得太少了：查的是 next[4]，对应 aabaa 那一格，是 2，不是 aaba 那一格的 1。" },
+        { "t": "文本下标不动，j 跳到 2 接着比", "why": "对。已对上 5 个字符 aabaa，它的开头和结尾重合 aa（2 个）；让 j 跳到 2，拿模式串下标 2 的 b 接着和文本下标 5 比。" },
+        { "t": "文本下标加一，j 跳到 2 接着比", "why": "错。i 不能加一：文本下标 5 的 b 还没有和任何字符对上，跳过它就可能漏掉答案。" }
+      ],
+      "answer": 2
+    },
+    {
+      "q": "KMP 在文本下标 i 处失配、此时模式串已对上 j 个。查前缀表的哪一格来决定 j 跳到哪？",
+      "options": [
+        { "t": "next[j]：查的是失配位置上的那个字符", "why": "错。next[j] 描述的是模式串前 j + 1 个字符，而此刻对上的只有前 j 个；查 next[j] 会把还没对上的那个字符也算进去。" },
+        { "t": "next[j − 1]：查的是已对上的那段", "why": "对。已对上的是模式串下标 0 到 j − 1，这一段的开头和结尾重合多少，记在 next[j − 1] 里。例子里 j = 5，查 next[4] = 2。" },
+        { "t": "next[i − 1]：查的是文本里的那段", "why": "错。下标进表的是模式串的位置，不是文本的位置；前缀表是按模式串算的。" },
+        { "t": "next[j − 2]：跳过一格留出点余地", "why": "错。表里没有「留余地」一说，查哪一格由「已经对上了几个」唯一决定。" }
+      ],
+      "answer": 1
+    }
+  ]
+}
+</script>
+</div>
+
+<h2>实战</h2>
+<div class="task">
+  <p><strong>28 找出字符串中第一个匹配项的下标</strong>：
+  <a href="../practice/Medium/lc0028-implement-strstr.js">practice/Medium/lc0028</a> →
+  提交<a href="https://leetcode.cn/problems/find-the-index-of-the-first-occurrence-in-a-string/">力扣 28</a>。</p>
+  <ul>
+    <li><strong>必做</strong>：自己写暴力法，动笔前口述两问：暴力法最坏要比多少次？KMP 省掉的是哪一部分？</li>
+    <li><strong>必做（了解级）</strong>：跑 <code>node tools/kmp-trace.js aabaaf aabaabaafa</code>，对着输出把 ④ 的三问用自己的话说一遍；再换个模式串（比如 <code>issip</code> 配文本 <code>mississippi</code>）预测它的前缀表，然后用工具核对。</li>
+    <li><strong>选做</strong>：写 KMP（不减一的前缀表）。harness 只看返回的下标，暴力法和 KMP 都能过；三条大输入用例会显示耗时，可以直观看到 25,005,000 次和 15,000 次的差别。</li>
+  </ul>
+  <details class="problem">
+    <summary>📋 完整题面 · 28 找出字符串中第一个匹配项的下标（Medium）</summary>
+    <p>给你两个字符串 <code>haystack</code> 和 <code>needle</code>，请你在 <code>haystack</code> 字符串中找出 <code>needle</code> 字符串的第一个匹配项的下标（下标从 0 开始）。如果 <code>needle</code> 不是 <code>haystack</code> 的一部分，则返回 <code>-1</code>。</p>
+    <pre>示例 1：haystack = "sadbutsad", needle = "sad" → 0（"sad" 在下标 0 和 6 处出现，第一个匹配项在下标 0）
+示例 2：haystack = "leetcode", needle = "leeto" → -1（"leeto" 没有在 "leetcode" 中出现）</pre>
+    <p>提示（力扣页面我抓不到，按随想录原文与常见版本转述，<strong>动手前请打开页面核对一次</strong>）：
+    1 ≤ haystack.length、needle.length ≤ 10⁴；<code>haystack</code> 和 <code>needle</code> 仅由小写英文字符组成。</p>
+  </details>
+</div>
+
+<h2>延伸</h2>
+<p><strong>Primary source</strong>：<a href="https://programmercarl.com/algo/string/0028-find-the-index-of-the-first-occurrence-in-a-string.html">随想录 · 28 实现 strStr()</a>、
+<a href="https://programmercarl.com/algo/string/">随想录 · 字符串章目录</a>。随想录还给了「前缀表统一减一」的版本：<code>j</code> 从 −1 起步、表里每个数减 1——思路完全相同，只是下标口径不同，认得出来即可，本课统一用不减一的版本。</p>
+<p>复杂度：暴力法时间 O(n × m)、空间 O(1)；KMP 时间 O(n + m)（<code>i</code> 不回头，<code>j</code> 每次最多加 1，所以总比较次数不超过 2n），空间 O(m)（前缀表）。</p>
+<table>
+  <thead><tr><th>课</th><th>模型</th><th>题</th></tr></thead>
+  <tbody>
+    <tr><td>0015</td><td>对撞指针回到本职：整体反转 + 按固定长度切段</td><td>344、541（已完成）</td></tr>
+    <tr><td>0016</td><td>整体反转 + 局部反转</td><td>151（已完成）；卡码 55 右旋转字符串（选做）</td></tr>
+    <tr><td>0017</td><td>失配时不从头再来（KMP，了解级）</td><td>28（本课）；459 重复的子字符串（选做，用同一张表）</td></tr>
+    <tr><td>0018</td><td>滑动窗口进阶 + 哈希</td><td>3 无重复字符的最长子串、438 找到字符串中所有字母异位词（Hot100 滑窗组）</td></tr>
+    <tr><td>选做</td><td>时间充裕时自选练手</td><td>卡码 54 替换数字、18 四数之和、42 接雨水（Hard）</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">这一课最值钱的两句话：<strong>前缀表记的是「模式串每一段的开头和结尾最长重合多少」；失配时已对上的那段的结尾接得上模式串的开头，就只退 <code>j</code>、不退 <code>i</code></strong>。
+哪一格表没看懂，或者想让我换一个模式串带你走一遍——随时问老师。</div>
+
+<nav class="lesson-nav">
+  <a href="0016-reverse-words-in-a-string.html">← 0016 整体反转 + 局部反转（151）</a>
+  <span class="disabled">下一课 0018 · 滑动窗口进阶 + 哈希（3 + 438，未解锁）</span>
+</nav>
+
+<footer>
+<p>algorithm-road · 阶段 1 · 字符串 + 双指针 · 2026-12-16 · 打卡由 agent 记账。</p>
+</footer>
+
+<script src="../assets/sim.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+(function () {
+  "use strict";
+  var PRESETS = [
+    { kind: "b", p: "aabaaf", t: "aabaabaafa" },
+    { kind: "b", p: "aaab", t: "aaaaaaaa" + "b" },
+    { kind: "t", p: "aabaaf", t: "" },
+    { kind: "k", p: "aabaaf", t: "aabaabaafa" },
+    { kind: "k", p: "aaab", t: "aaaaaaaa" + "b" },
+  ];
+  var el = function (id) { return document.getElementById(id); };
+  var viz = el("simviz"), invEl = el("invariant"), logEl = el("simlog"), resEl = el("simres");
+  var stepBtn = el("stepbtn"), backBtn = el("backbtn"), resetBtn = el("resetbtn");
+  var S = null, lastPick = null;
+
+  function blank(n, cls, mk) {
+    var c = [], m = [], i;
+    for (i = 0; i < n; i++) { c.push(cls || ""); m.push(mk || ""); }
+    return { cls: c, mk: m };
+  }
+
+  // 黑盒：预先算好每一帧（帧 = 动作前状态），页面不展示建表算法
+  function tableByDefinition(p) {
+    var next = [], i, L;
+    for (i = 0; i < p.length; i++) {
+      next.push(0);
+      for (L = i; L >= 1; L--) {
+        if (p.slice(0, L) === p.slice(i - L + 1, i + 1)) { next[i] = L; break; }
+      }
+    }
+    return next;
+  }
+
+  // 暴力法：一帧 = 换到一个新起点、还没开始比
+  function planBrute(p, t) {
+    var acts = [], s, k;
+    for (s = 0; s + p.length <= t.length; s++) {
+      k = 0;
+      while (k < p.length && t[s + k] === p[k]) k++;
+      var hit = k === p.length;
+      var tc = blank(t.length, "", ""), idx;
+      for (idx = 0; idx < t.length; idx++) {
+        if (idx < s) { tc.cls[idx] = "ltz"; tc.mk[idx] = "已排除"; }
+        else if (idx === s) { tc.cls[idx] = "in last-mid"; tc.mk[idx] = "起点"; }
+      }
+      acts.push({
+        tc: tc, pc: blank(p.length, "", ""), off: s,
+        inv: "暴力法 · 动作前：起点 = " + s + "，模式串的开头对齐到文本下标 " + s + "。先预测：这一趟能比到模式串的第几个下标？",
+        note: "起点 " + s + "：" + (hit
+          ? "全部相等 → 命中"
+          : "比到模式下标 " + k + " 失败（文本 " + t[s + k] + " 对模式 " + p[k] + "）→ 换起点 " + (s + 1) + "，从头再比"),
+      });
+      if (hit) break;
+    }
+    var fin = blank(t.length, "", ""), j;
+    for (j = 0; j < t.length; j++) { if (s !== undefined && j >= s && j < s + p.length) { fin.cls[j] = "found"; } }
+    return { acts: acts, fin: { tc: fin, pc: blank(p.length, "found", ""), off: s, text: "暴力法结束：在起点 " + s + " 命中，共试了 " + acts.length + " 个起点。", res: "✓ 返回 " + s } };
+  }
+
+  // 前缀表：每个位置两帧（先看这一段 → 再看它重合多少）
+  function planTable(p) {
+    var next = tableByDefinition(p), acts = [], i, j;
+    for (i = 0; i < p.length; i++) {
+      var ask = blank(p.length, "", "");
+      for (j = 0; j <= i; j++) { ask.cls[j] = "in"; ask.mk[j] = j === i ? "看到这" : ""; }
+      acts.push({
+        tc: null, pc: ask, off: 0, quiet: false,
+        inv: "前缀表 · 动作前：看模式串的前 " + (i + 1) + " 个字符「" + p.slice(0, i + 1) + "」。先预测：它的开头和结尾最长重合几个？",
+        note: "「" + p.slice(0, i + 1) + "」→ 重合 " + next[i] + " 个" + (next[i] ? "（开头 " + p.slice(0, next[i]) + " = 结尾 " + p.slice(i - next[i] + 1, i + 1) + "）" : "（没有，或不能是整段）"),
+      });
+      var show = blank(p.length, "", "");
+      for (j = 0; j < next[i]; j++) { show.cls[j] = "in"; show.mk[j] = "开头"; }
+      for (j = i - next[i] + 1; j <= i; j++) { show.cls[j] = "in last-mid"; show.mk[j] = "结尾"; }
+      acts.push({
+        tc: null, pc: show, off: 0, quiet: true,
+        inv: "重合 " + next[i] + " 个" + (next[i] ? "：开头的 " + p.slice(0, next[i]) + " 和结尾的 " + p.slice(i - next[i] + 1, i + 1) + " 一模一样" : "：这一段没有重合") + "。下一步看更长的一段。",
+        note: "",
+      });
+    }
+    return { acts: acts, fin: { tc: null, pc: blank(p.length, "found", "表"), off: 0, text: "前缀表（不减一）：[ " + next.join(", ") + " ]", res: "✓ next = [ " + next.join(", ") + " ]" } };
+  }
+
+  // KMP：一帧 = 轮到文本下标 i、还没比
+  function planKmp(p, t) {
+    var next = tableByDefinition(p), acts = [], j = 0, i, comps = 0, found = -1;
+    for (i = 0; i < t.length; i++) {
+      var jStart = j;
+      var tc = blank(t.length, "", ""), idx;
+      for (idx = 0; idx < t.length; idx++) {
+        if (idx < i) { if (idx >= i - jStart) { tc.cls[idx] = "found"; } else { tc.cls[idx] = "ltz"; } }
+        else if (idx === i) { tc.cls[idx] = "in last-mid"; tc.mk[idx] = "i=" + i; }
+      }
+      var pc = blank(p.length, "", ""), q;
+      for (q = 0; q < p.length; q++) {
+        if (q < jStart) pc.cls[q] = "found";
+        else if (q === jStart) { pc.cls[q] = "in last-mid"; pc.mk[q] = "j=" + jStart; }
+      }
+      var act = {
+        tc: tc, pc: pc, off: i - jStart,
+        inv: "KMP · 动作前：i = " + i + "，j = " + jStart + "（模式串已对上 " + jStart + " 个）。先预测：文本的 " + t[i] +
+          " 对模式的 " + p[jStart] + "，相等吗？不等的话 j 跳到几？",
+        note: "",
+      };
+      acts.push(act);
+      var parts = [], jj = jStart;
+      while (jj > 0 && t[i] !== p[jj]) {
+        comps++;
+        parts.push("文本 " + t[i] + " 对模式 " + p[jj] + " 不等 → 查表 next[" + (jj - 1) + "] = " + next[jj - 1] + "，j 跳到 " + next[jj - 1]);
+        jj = next[jj - 1];
+      }
+      comps++;
+      if (t[i] === p[jj]) {
+        jj++;
+        parts.push("文本 " + t[i] + " 对模式 " + p[jj - 1] + " 相等 → j = " + jj);
+      } else {
+        parts.push("文本 " + t[i] + " 对模式 " + p[jj] + " 不等，j 已经是 0 → 留在 0，文本下标前进");
+      }
+      act.note = parts.join("；");
+      j = jj;
+      if (j === p.length) { found = i - p.length + 1; break; }
+    }
+    var fin = blank(t.length, "", ""), z;
+    if (found >= 0) for (z = found; z < found + p.length; z++) fin.cls[z] = "found";
+    return { acts: acts, fin: { tc: fin, pc: blank(p.length, "found", ""), off: found >= 0 ? found : t.length - p.length, text: (found >= 0 ? "找到：模式串全部对上，起点 = " + (found + p.length - 1) + " − " + p.length + " + 1 = " + found : "走到文本末尾，没找到（-1）") + "。字符比较 " + comps + " 次，i 没有回头。", res: found >= 0 ? "✓ 返回 " + found : "✓ 返回 -1" } };
+  }
+
+  function start(idx) {
+    lastPick = idx;
+    var p = PRESETS[idx];
+    S = { p: p, plan: p.kind === "b" ? planBrute(p.p, p.t) : p.kind === "t" ? planTable(p.p) : planKmp(p.p, p.t), i: 0 };
+    logEl.innerHTML = ""; resEl.textContent = "";
+    render();
+  }
+
+  function cell(v, mk, cls) {
+    return '<div class="cell ' + (cls || "") + '" style="width:2.4rem;">' +
+      '<div class="v">' + v + '</div><div class="mk">' + (mk || "") + "</div></div>";
+  }
+  function ghost() {
+    return '<div class="cell" style="width:2.4rem;visibility:hidden;"><div class="v">·</div><div class="mk">·</div></div>';
+  }
+  function row(label, html) {
+    return '<div style="display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;margin:0.3rem 0;">' +
+      '<span style="font-family:var(--mono);font-size:0.78rem;width:3.4rem;color:var(--accent);font-weight:700;">' + label + "</span>" + html + "</div>";
+  }
+  function cellsOf(chars, st) {
+    var html = "", i;
+    for (i = 0; i < chars.length; i++) html += cell(chars[i], st.mk[i], st.cls[i]);
+    return html;
+  }
+  function indexRow(n) {
+    var html = "", i;
+    for (i = 0; i < n; i++) {
+      html += '<div class="cell" style="width:2.4rem;"><div class="v" style="background:transparent;border-color:transparent;color:#999;">' +
+        i + '</div><div class="mk"></div></div>';
+    }
+    return html;
+  }
+
+  function render() {
+    if (!S) { viz.innerHTML = ""; return; }
+    var st = S.plan.acts[S.i];
+    var fr = st || S.plan.fin; // 没有下一帧时显示终态
+    var pad = "", g, textChars = S.p.t ? S.p.t.split("") : [];
+    resEl.textContent = "";
+    var html = "";
+    if (textChars.length) html += row("文本", cellsOf(textChars, fr.tc)) + row("下标", indexRow(textChars.length));
+    for (g = 0; g < fr.off; g++) pad += ghost();
+    html += row("模式", pad + cellsOf(S.p.p.split(""), fr.pc));
+    viz.innerHTML = html;
+    if (st) {
+      invEl.textContent = st.inv;
+    } else {
+      invEl.textContent = fr.text;
+      resEl.textContent = fr.res;
+    }
+    backBtn.disabled = S.i === 0;
+    stepBtn.disabled = S.i >= S.plan.acts.length;
+  }
+
+  backBtn.addEventListener("click", function () {
+    if (!S || S.i === 0) return;
+    var wasQuiet = S.plan.acts[S.i - 1].quiet;
+    S.i--;
+    if (!wasQuiet && logEl.lastChild) logEl.removeChild(logEl.lastChild);
+    render();
+  });
+
+  stepBtn.addEventListener("click", function () {
+    if (!S || S.i >= S.plan.acts.length) return;
+    var st = S.plan.acts[S.i];
+    S.i++;
+    if (!st.quiet) {
+      var li = document.createElement("li");
+      li.textContent = st.note;
+      logEl.appendChild(li);
+    }
+    render();
+  });
+
+  resetBtn.addEventListener("click", function () {
+    if (lastPick !== null) { start(lastPick); return; }
+    S = null; stepBtn.disabled = true; backBtn.disabled = true;
+    viz.innerHTML = ""; logEl.innerHTML = ""; resEl.textContent = "";
+    invEl.textContent = "已重置。选一个场景。";
+  });
+
+  simPresets(document, function (b) { start(parseInt(b.getAttribute("data-p"), 10)); });
+})();
+</script>
+</main>
+</body>
+</html>
