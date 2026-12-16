@@ -98,7 +98,7 @@
 ① <strong>步长写成 <code>i += k</code></strong>：每 k 个一段全翻，后半段也被翻了（<code>abcdefgh, k=2</code> 会得到 <code>badcfehg</code>）；
 ② <strong>整段 2k 全翻</strong>：题目只翻前 k 个（<code>abcdefg, k=2</code> 会得到 <code>dcbagfe</code>）；
 ③ <strong>漏掉不足 k 个的尾巴</strong>：只处理「凑得满 k 个」的完整段，尾巴原样留下（<code>abcdefgh, k=3</code> 会得到 <code>cbadefgh</code>）——这种写法 9 条用例只挂 2 条，最容易蒙混过关；
-④ <strong>k 的下限</strong>：若题目允许 <code>k = 0</code>，<code>i += 2 * k</code> 会原地踏步、死循环（实测确认）。数据范围以力扣页面为准，动手前看一眼。</div>
+④ <strong>k 的下限</strong>：题面已核对（2026-12-16，1 ≤ k ≤ 10⁴），所以不用处理 <code>k = 0</code>。但值得知道为什么：若 <code>k = 0</code>，<code>i += 2 * k</code> 会原地踏步、死循环（实测确认）——一个写法要不要加特判，由数据范围决定，动笔前看一眼。</div>
 
 <p>复杂度：时间 O(n)——每个字符最多被交换一次；空间 O(n)——JS 必须拆成字符数组（随想录 C++ 版在可变字符串上做，是 O(1)）。</p>
 
@@ -216,8 +216,8 @@
     <p>如果剩余字符小于 <code>2k</code> 但大于或等于 <code>k</code>，则反转前 <code>k</code> 个字符，其余字符保持原样。</p>
     <pre>输入：s = "abcdefg", k = 2
 输出："bacdfeg"</pre>
-    <p>提示（力扣页面我抓不到，按随想录原文与常见版本转述，<strong>动手前请打开页面核对一次</strong>）：
-    1 ≤ s.length ≤ 10⁴；<code>s</code> 仅由小写英文字母组成；<code>k</code> 的范围请以页面为准——若下限允许 <code>k = 0</code>，<code>i += 2 * k</code> 会原地踏步，需要先处理。</p>
+    <p>提示（2026-12-16 已在力扣页面核对）：
+    1 ≤ s.length ≤ 10⁴；<code>s</code> 仅由小写英文字母组成；1 ≤ k ≤ 10⁴。</p>
   </details>
 </div>
 
