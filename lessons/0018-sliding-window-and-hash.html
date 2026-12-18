@@ -1,0 +1,412 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0018 · 滑动窗口进阶 + 哈希：窗口合不合法，谁来判？（3 + 438）</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<p class="kicker">阶段 1 · 字符串 + 双指针 · 课程 0018</p>
+<h1>滑动窗口进阶：窗口合不合法，谁来判？</h1>
+<p class="meta">约 25 分钟（可分两次读完，每次 1 道 Medium）· 前置：<a href="0006-sliding-window.html">0006 滑动窗口（209）</a>、<a href="0012-hash-table-foundations.html">0012 三选一（242 的 26 格计数）</a> ·
+实战：LeetCode 3（Medium，Hot100）+ 438（Medium，Hot100）· 大纲对应 <a href="../SYLLABUS.md">SYLLABUS.md</a> W5–6「Hot100 滑窗组」</p>
+
+<h2>开场：这回「收不收缩」由哈希来答</h2>
+<p>0006 里窗口 <code>[l, r]</code> 的规矩是：<code>r</code> 往右扩，窗口里的和太大就收缩 <code>l</code>。那时判断窗口合不合法，只需要一个和。
+字符串里的两道 Hot100 Medium 把这个问题变难了一点：</p>
+<ul>
+  <li><strong>3 无重复字符的最长子串</strong>：合法 = 窗口里<strong>没有重复字符</strong>。谁记得「这个字符刚才出现过没有、在哪」？一张 <code>Map</code>（字符 → 最后出现的下标）。窗口<strong>变长</strong>。</li>
+  <li><strong>438 找到所有字母异位词</strong>：合法 = 窗口和 <code>p</code><strong>互为异位词</strong>。谁来比？两个 26 格计数数组——就是 242 的判定，搬进窗口。窗口<strong>定长</strong>。</li>
+</ul>
+
+<div class="keyidea">使命关联：两道题的代码都只有十来行，难的不是写，是三件事各归一处——<code>r</code> 什么时候进、<code>l</code> 什么时候动、什么时候判。
+这正是「Medium 题 20 分钟内盲写无 bug」要的那种熟。</div>
+
+<h2>3：l 什么时候跳</h2>
+<p>先分清两个词：<strong>子串</strong>是连续的一段，<strong>子序列</strong>可以跳着取。这题求子串：<code>pwwkew</code> 的答案是 <code>wke</code>（长 3），不是跳着取的 <code>pwke</code>。</p>
+<p>暴力法是每个起点向右数到出现重复为止，最坏是平方级。实测全不重复的输入：5000 个字符 0.97 秒，1 万个 4.5 秒，2 万个 19.4 秒——而力扣的长度上限是 5 万。</p>
+<p>改成窗口：不变量是<strong>窗口 <code>[l, r]</code> 里没有重复字符</strong>。<code>r</code> 每次进一格，问一个由 <code>Map</code> 回答的问题：<strong>刚进来的这个字符，上次出现在哪？</strong></p>
+<table>
+  <thead><tr><th>决策点</th><th>规则（3 · 跳跃写法）</th></tr></thead>
+  <tbody>
+    <tr><td><code>r</code> 每进一格</td><td>查 <code>s[r]</code> 最后出现的下标（记在 <code>last</code> 里）</td></tr>
+    <tr><td>上次出现在窗口里（下标 ≥ <code>l</code>）</td><td>重复了 → <code>l</code> 跳到「上次下标 + 1」</td></tr>
+    <tr><td>上次出现在窗口左边（下标 &lt; <code>l</code>），或从没出现过</td><td>那个旧副本早就不在窗口里了 → <code>l</code> 不动</td></tr>
+    <tr><td>处理完这一格</td><td>更新 <code>last</code>；答案 = max（答案，<code>r - l + 1</code>）</td></tr>
+  </tbody>
+</table>
+<p>前两行可以合成一句：<code>l = Math.max(l, last.get(ch) + 1)</code>。其中 <code>Math.max</code> 不是装饰：</p>
+
+<div class="keyidea"><strong><code>l</code> 只能往右，不能倒退。</strong>拿 <code>abba</code> 走到最后的 a：它的上次出现在下标 0，加 1 是 1，可 <code>l</code> 已经在 2——下标 0 的那个 a 早被两个 b 挤出了窗口。
+如果让 <code>l</code> 倒退回 1，窗口会把两个 b 又圈进来。<code>l</code> 的含义是「窗口左端」，窗口只会往右走，所以取 max。
+实测不取 max 的后果：<code>abba</code> 得 3（应为 2），<code>tmmzuxt</code> 得 6（应为 5）。</div>
+
+<p><strong>两种收缩方式都行。</strong>209 的写法是逐格收缩：配一个 <code>Set</code>，只要 <code>s[r]</code> 已经在集合里，就从 <code>l</code> 起一个一个删、<code>l++</code>，删到不重复为止。
+它也是 O(n)——每个字符最多进窗口一次、出窗口一次。跳跃写法只是省掉了那层内层循环。你先熟哪种就先写哪种。</p>
+
+<div class="pitfall">三个坑：① <strong>先让 <code>l</code>，再算长度</strong>——顺序反了会把「还有重复时」的窗口长度也记进答案（实测 11 条用例挂 5 条）；
+② <strong><code>l</code> 倒退</strong>（见上）；③ <strong>子串不是子序列</strong>。空串返回 0，循环一次都不执行，不用特判。</div>
+
+<p>复杂度：时间 O(n)——<code>r</code> 走一遍，<code>l</code> 只往右、累计也走一遍；空间 O(min(n, 字符集大小))，即 <code>last</code> 的大小。</p>
+
+<p class="meta" style="margin-top:1.4rem">—— 第一次读到这为止：去做 <a href="../practice/Medium/lc0003-longest-substring-without-repeating-characters.js">3</a>。438 的部分留到下一次。——</p>
+
+<h2>438：定长窗口，判定就是 242</h2>
+<p>异位词的长度<strong>必须等于</strong> <code>p</code> 的长度，所以窗口长度固定为 m：每滑一格「进一个、出一个」，没有「不满足就收缩」这回事。
+<a href="https://programmercarl.com/hot100/0438.find-all-anagrams-in-a-string.html">随想录</a>提醒：这题很多人顺手写成了可变窗口，那是没有收缩过程的题。</p>
+<p>怎么判窗口和 <code>p</code> 是不是异位词？就是 242：<strong>两个 26 格计数数组相等</strong>。因为只有小写字母，用数组比 <code>Map</code> 直接，26 是常数。</p>
+<table>
+  <thead><tr><th>步骤</th><th>动作（438）</th></tr></thead>
+  <tbody>
+    <tr><td>准备</td><td><code>need</code> = <code>p</code> 的 26 格计数，只算一次；<code>window</code> 全 0</td></tr>
+    <tr><td>每滑一格</td><td><code>window</code>[进来的字符] 加 1；窗口已经装满 m 个时，<code>window</code>[出去的字符] 减 1</td></tr>
+    <tr><td>何时判</td><td>窗口恰好 m 个时（<code>r ≥ m - 1</code>）比较两个数组；相等 → 记下起点 <code>r - m + 1</code></td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">分工（还是 59 那条）：这里有三个边界问题，各归一处——循环条件 <code>r &lt; n</code> 管「还能不能往右滑」；
+循环体里的 <code>r ≥ m</code> 管「要不要移出一个」；<code>r ≥ m - 1</code> 管「窗口满没满」。外面不用再包一层判断。
+顺带一个实测结论：<strong>「窗口没满就判」并不会出错</strong>——没满时计数总和小于 m，不可能等于 <code>need</code>。所以它只是多比了几次，不是坑。</div>
+
+<p><strong>进阶（选做）</strong>：每滑一格只有两个字母的计数在变，可以维护一个「有多少个字母的计数不相等」的数 <code>differ</code>，每步 O(1) 更新，<code>differ === 0</code> 就是命中。
+实测在力扣的数据范围内（长度 3 × 10⁴），两种写法都是 1ms 上下，26 这个常数小到看不出来——不必强求。</p>
+
+<div class="pitfall">三个坑：① <strong><code>p</code> 比 <code>s</code> 长</strong>：直接返回空数组；② <strong>写成了可变窗口</strong>（忘记移出）：只有第一个窗口能命中（实测 10 条用例挂 6 条）；
+③ <strong>只看字母种类、不看次数</strong>：<code>abbaab</code> 配 <code>aab</code>，<code>abb</code>、<code>bba</code> 的字母种类和 <code>aab</code> 一样，但不是异位词——必须比次数。</div>
+
+<p>复杂度：时间 O(26 × (n − m + 1))，字符集固定，记作 O(n)；空间 O(26)，即 O(1)。</p>
+
+<h2>亲手走一遍：l 什么时候跳 &amp; 定长窗口怎么判</h2>
+<p>四个预设：<code>abcabcbb</code> 看 <code>l</code> 怎么跳，<code>abba</code> 看 <code>l</code> 为什么不能倒退；再是 438 的两个窗口序列。<strong>每帧都是动作前状态</strong>——
+点「下一步」前先预测：3 这个字符上次出现在哪、在不在窗口里、<code>l</code> 要不要跳；438 这个窗口和 <code>p</code> 的计数对不对得上。</p>
+
+<div class="sim no-print">
+  <div class="sim-controls">
+    <span>场景：
+      <button class="btn tgt" type="button" data-p="0">3 · abcabcbb</button>
+      <button class="btn tgt" type="button" data-p="1">3 · abba（l 不能倒退）</button>
+      <button class="btn tgt" type="button" data-p="2">438 · cbaebabacd / abc</button>
+      <button class="btn tgt" type="button" data-p="3">438 · abbaab / aab</button>
+    </span>
+    <button class="btn" type="button" id="backbtn" disabled>上一步</button>
+    <button class="btn btn-primary" type="button" id="stepbtn" disabled>下一步</button>
+    <button class="btn" type="button" id="resetbtn">重置</button>
+  </div>
+  <div id="simviz"></div>
+  <div class="sim-note" id="invariant">先选一个场景。（3：窗口 = 浅底那段，r 是刚进来的字符；下排是 Map「字符 → 最后出现的下标」。438：窗口 = 浅底那 m 个字符；下排是「窗口里的次数 / p 里的次数」）</div>
+  <ol class="sim-log" id="simlog"></ol>
+  <p class="sim-result" id="simres"></p>
+</div>
+
+<h2>检查站：五道题</h2>
+
+<div class="quiz" data-quiz>
+<script type="application/json">
+{
+  "questions": [
+    {
+      "q": "3 无重复字符的最长子串：用 Map 记每个字符最后出现的下标时，r 走到一个窗口里已经出现过的字符，l 怎么动？",
+      "options": [
+        { "t": "往右挪一格然后再看一眼", "why": "错。那是配 Set 的逐格收缩写法；既然 Map 已经告诉你它上次在哪，就不必一格一格挪。" },
+        { "t": "回到开头去重新数这一段", "why": "错。窗口左边以外的字符早就检查过了，不用回头；窗口只会往右走。" },
+        { "t": "跳到它上次出现的下一位", "why": "对。重复字符上次出现在窗口里，l 跳到「上次下标 + 1」，那个旧副本就被挤出了窗口。" },
+        { "t": "不动，把这个字符跳过去", "why": "错。窗口里留着重复字符还继续往右，算出来的长度就是错的。" }
+      ],
+      "answer": 2
+    },
+    {
+      "q": "3 里为什么写 l = Math.max(l, last + 1)，而不是直接 l = last + 1？",
+      "options": [
+        { "t": "上次出现的位置可能在窗口左边", "why": "对。那个字符可能早就被挤出窗口了：abba 走到最后一个 a，它的上次在下标 0，而 l 已经在 2。l 是窗口左端，只能往右，所以取 max。实测不取 max：abba 得 3（应为 2），tmmzuxt 得 6（应为 5）。" },
+        { "t": "Map 里存的下标可能不太准", "why": "错。Map 里的下标每处理一个字符就更新一次，一直是最近的。" },
+        { "t": "取了最大值可以让窗口变得更长", "why": "错。取 max 只会让窗口保持不变或者变短，不会变长。" },
+        { "t": "两个下标里面比较大的那个更好", "why": "错。不是哪个「更好」的问题，是 l 的含义不允许它倒退。" }
+      ],
+      "answer": 0
+    },
+    {
+      "q": "438 找到字符串中所有字母异位词，为什么用定长窗口？",
+      "options": [
+        { "t": "定长窗口的代码写起来要更简单", "why": "错。简不简单是结果，不是原因。" },
+        { "t": "s 和 p 里只有小写的字母", "why": "错。这只说明可以用 26 格计数数组来比，和窗口定不定长没有关系。" },
+        { "t": "滑窗的时候不需要再去收缩窗口", "why": "错。不需要收缩是定长带来的结果；原因是异位词的长度是定死的。" },
+        { "t": "异位词的长度等于 p 的长度", "why": "对。一个子串要成为 p 的异位词，长度必须等于 p 的长度，所以窗口长度固定，每滑一格进一个、出一个。" }
+      ],
+      "answer": 3
+    },
+    {
+      "q": "438 判断一个窗口是不是 p 的异位词，窗口法比的是什么？",
+      "options": [
+        { "t": "窗口里的字母种类是不是完全相同", "why": "错。abbaab 配 aab：abb 的字母种类和 aab 相同，但次数不同，不是异位词。" },
+        { "t": "两个 26 格计数数组是否相等", "why": "对。就是 242 的判定：窗口的 26 格计数和 p 的 26 格计数逐格相等，才互为异位词。" },
+        { "t": "窗口和 p 各自排序后是否一样", "why": "错。排序后相等确实是异位词，但那要每个窗口排一次序，是暴力法，不是窗口法的做法。" },
+        { "t": "窗口的长度是否等于 p 的长度", "why": "错。这是必要条件，不是充分条件：长度相等的窗口多得是，绝大多数不是异位词。" }
+      ],
+      "answer": 1
+    },
+    {
+      "q": "438 每滑一格要比 26 个格子，整体时间复杂度记作什么？",
+      "options": [
+        { "t": "O(26n)，没降到线性", "why": "错。26 不随输入变化，是常数，不进量级。" },
+        { "t": "O(mn)，每个窗口都要比", "why": "错。比的是 26 个计数格子，不是窗口里的 m 个字符。" },
+        { "t": "O(n)，26 是固定的常数", "why": "对。每滑一格做 26 次比较，一共约 26 × (n − m + 1) 次；字符集固定，所以记作 O(n)。" },
+        { "t": "O(1)，窗口的长度不会变", "why": "错。窗口长度不变，但窗口的位置在变，要滑 n − m + 1 次。" }
+      ],
+      "answer": 2
+    }
+  ]
+}
+</script>
+</div>
+
+<h2>实战</h2>
+<div class="task">
+  <p>两道都是 <strong>Hot100 Medium</strong>，按节奏<strong>分两次做</strong>：</p>
+  <ul>
+    <li><strong>3 无重复字符的最长子串</strong>（先做）：
+    <a href="../practice/Medium/lc0003-longest-substring-without-repeating-characters.js">practice/Medium/lc0003</a> →
+    提交<a href="https://leetcode.cn/problems/longest-substring-without-repeating-characters/">力扣 3</a>。
+    动笔前先口述：<code>s[r]</code> 上次出现在哪、在不在窗口里？<code>l</code> 为什么只能往右？
+    harness 里有 <code>abba</code>、<code>tmmzuxt</code> 两条照妖镜，还有两条 5 万字符的大输入。</li>
+    <li><strong>438 找到字符串中所有字母异位词</strong>（下一次）：
+    <a href="../practice/Medium/lc0438-find-all-anagrams-in-a-string.js">practice/Medium/lc0438</a> →
+    提交<a href="https://leetcode.cn/problems/find-all-anagrams-in-a-string/">力扣 438</a>。
+    动笔前先口述：为什么是定长窗口？窗口满 m 个之前要不要判？返回顺序不限，harness 排序后比对。</li>
+  </ul>
+  <details class="problem">
+    <summary>📋 完整题面 · 3 无重复字符的最长子串（Medium）</summary>
+    <p>给定一个字符串 <code>s</code>，请你找出其中<strong>不含有重复字符</strong>的<strong>最长子串</strong>的长度。</p>
+    <pre>示例 1：s = "abcabcbb" → 3（最长子串是 "abc"）
+示例 2：s = "bbbbb"    → 1（最长子串是 "b"）
+示例 3：s = "pwwkew"   → 3（最长子串是 "wke"；"pwke" 是子序列，不是子串）</pre>
+    <p>提示（力扣页面我抓不到，按随想录原文转述，<strong>动手前请打开页面核对一次</strong>）：
+    0 ≤ s.length ≤ 5 × 10⁴；<code>s</code> 由英文字母、数字、符号和空格组成。</p>
+  </details>
+  <details class="problem">
+    <summary>📋 完整题面 · 438 找到字符串中所有字母异位词（Medium）</summary>
+    <p>给定两个字符串 <code>s</code> 和 <code>p</code>，找到 <code>s</code> 中所有 <code>p</code> 的<strong>异位词</strong>子串，返回这些子串的起始索引。不考虑答案输出的顺序。</p>
+    <pre>示例 1：s = "cbaebabacd", p = "abc" → [0, 6]（"cba" 和 "bac" 都是 "abc" 的异位词）
+示例 2：s = "abab", p = "ab"       → [0, 1, 2]</pre>
+    <p>提示（力扣页面我抓不到，按随想录原文转述，<strong>动手前请打开页面核对一次</strong>）：
+    1 ≤ s.length, p.length ≤ 3 × 10⁴；<code>s</code> 和 <code>p</code> 仅包含小写字母。</p>
+  </details>
+</div>
+
+<h2>延伸</h2>
+<p><strong>Primary source</strong>：<a href="https://programmercarl.com/hot100/0003.longest-substring-without-repeating-characters.html">随想录 · 3 无重复字符的最长子串</a>、
+<a href="https://programmercarl.com/hot100/0438.find-all-anagrams-in-a-string.html">随想录 · 438 找到字符串中所有字母异位词</a>、
+<a href="https://programmercarl.com/hot100/">随想录 · Hot100 目录</a>。</p>
+<p>复杂度：3 时间 O(n)、空间 O(min(n, 字符集))；438 时间 O(n)（带一个 26 的常数）、空间 O(1)。</p>
+<table>
+  <thead><tr><th>课</th><th>模型</th><th>题</th></tr></thead>
+  <tbody>
+    <tr><td>0015</td><td>对撞指针回到本职：整体反转 + 按固定长度切段</td><td>344、541（已完成）</td></tr>
+    <tr><td>0016</td><td>整体反转 + 局部反转</td><td>151（已完成）；卡码 55 右旋转字符串（选做）</td></tr>
+    <tr><td>0017</td><td>失配时不从头再来（KMP，了解级）</td><td>28（暴力法已完成）；459 重复的子字符串（选做）</td></tr>
+    <tr><td>0018</td><td>滑动窗口进阶：哈希来答「合不合法」</td><td>3、438（本课）</td></tr>
+    <tr><td>选做</td><td>时间充裕时自选练手</td><td>卡码 54 替换数字、18 四数之和、42 接雨水（Hard）</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">这一课最值钱的两句话：<strong>窗口左端 <code>l</code> 只能往右，所以取 max；定长窗口没有收缩，每滑一格进一个、出一个，判定就是 242</strong>。
+哪一步的边界拿不准，或者你的逐格收缩写法 harness 没过——随时问老师。</div>
+
+<nav class="lesson-nav">
+  <a href="0017-strstr-kmp-intro.html">← 0017 失配时不从头再来（28，KMP 了解级）</a>
+  <span class="disabled">字符串专题到此收官 · 下一专题：栈与队列（未解锁）</span>
+</nav>
+
+<footer>
+<p>algorithm-road · 阶段 1 · 字符串 + 双指针 · 2026-12-18 · 打卡由 agent 记账。</p>
+</footer>
+
+<script src="../assets/sim.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+(function () {
+  "use strict";
+  var PRESETS = [
+    { kind: "w", s: "abcabcbb" },
+    { kind: "w", s: "abba" },
+    { kind: "a", s: "cbaebabacd", p: "abc" },
+    { kind: "a", s: "abbaab", p: "aab" },
+  ];
+  var el = function (id) { return document.getElementById(id); };
+  var viz = el("simviz"), invEl = el("invariant"), logEl = el("simlog"), resEl = el("simres");
+  var stepBtn = el("stepbtn"), backBtn = el("backbtn"), resetBtn = el("resetbtn");
+  var S = null, lastPick = null;
+
+  function blank(n, cls, mk) {
+    var c = [], m = [], i;
+    for (i = 0; i < n; i++) { c.push(cls || ""); m.push(mk || ""); }
+    return { cls: c, mk: m };
+  }
+
+  // 黑盒：预先算好每一帧（帧 = 动作前状态），页面不展示求解代码
+  function planWindow(s) {
+    var acts = [], last = {}, order = [], l = 0, best = 0, r;
+    for (r = 0; r < s.length; r++) {
+      var ch = s[r];
+      var has = Object.prototype.hasOwnProperty.call(last, ch);
+      var prev = has ? last[ch] : -1;
+      var snap = order.map(function (k) { return [k, last[k]]; });
+      var lBefore = l;
+      var tc = blank(s.length, "", ""), i;
+      for (i = 0; i < s.length; i++) {
+        if (i < l) { tc.cls[i] = "ltz"; tc.mk[i] = "已离开"; }
+        else if (i <= r) { tc.cls[i] = "in"; }
+        if (i === l && i <= r) tc.mk[i] = i === r ? "l r" : "l";
+        if (i === r) { tc.cls[i] = "in last-mid"; if (i !== l) tc.mk[i] = "r"; }
+      }
+      acts.push({
+        tc: tc, map: snap, cur: ch,
+        inv: "动作前：r = " + r + "（" + ch + "），l = " + l + "。先预测：" + ch + " 上次出现在哪？在窗口里吗（下标 ≥ " + l + "）？l 要不要跳？",
+        note: "",
+      });
+      var why;
+      if (!has) { why = ch + " 没出现过 → l 不动"; }
+      else if (prev < l) { why = ch + " 上次在下标 " + prev + "，小于 l → 那个旧副本已在窗口外 → l 不动"; }
+      else { why = ch + " 上次在下标 " + prev + "，≥ " + lBefore + " → 在窗口里 → l 跳到 " + (prev + 1); l = prev + 1; }
+      last[ch] = r;
+      if (order.indexOf(ch) < 0) order.push(ch);
+      var len = r - l + 1;
+      if (len > best) best = len;
+      acts[acts.length - 1].note = why + "；窗口 [" + l + ".." + r + "] 长 " + len + "，答案 = " + best;
+    }
+    var fin = blank(s.length, "", ""), j;
+    for (j = 0; j < s.length; j++) { fin.cls[j] = "ltz"; }
+    return { acts: acts, fin: { tc: fin, map: order.map(function (k) { return [k, last[k]]; }), text: "遍历完：最长的不重复子串长度是 " + best + "。", res: "✓ 返回 " + best } };
+  }
+
+  function planAnagram(s, p) {
+    var m = p.length, letters = [], need = {}, acts = [], hits = [], k, ch;
+    for (k = 0; k < p.length; k++) {
+      ch = p[k];
+      if (!need[ch]) { need[ch] = 0; letters.push(ch); }
+      need[ch]++;
+    }
+    var r, i;
+    for (r = m - 1; r < s.length; r++) {
+      var start = r - m + 1;
+      var win = {}, other = 0, hit = true, parts = [];
+      for (i = start; i <= r; i++) {
+        ch = s[i];
+        if (need[ch]) win[ch] = (win[ch] || 0) + 1; else other++;
+      }
+      letters.forEach(function (c) {
+        var w = win[c] || 0;
+        if (w !== need[c]) hit = false;
+        parts.push(c + " " + w + "/" + need[c]);
+      });
+      if (other > 0) hit = false;
+      if (other > 0) parts.push("其它 " + other);
+      var tc = blank(s.length, "", "");
+      for (i = 0; i < s.length; i++) {
+        if (i < start) { tc.cls[i] = "ltz"; tc.mk[i] = "已看过"; }
+        else if (i <= r) { tc.cls[i] = "in last-mid"; }
+      }
+      acts.push({
+        tc: tc, cells: parts, start: start, end: r,
+        inv: "动作前：窗口滑到下标 " + start + " 到 " + r + "，内容是「" + s.slice(start, r + 1) + "」。先预测：它和 p = 「" + p + "」是不是异位词？",
+        note: "窗口 " + parts.join("、") + " → " + (hit ? "每一格都相等，命中，记下起点 " + start : "有格子不相等，不是异位词"),
+      });
+      if (hit) hits.push(start);
+    }
+    var fin = blank(s.length, "", "");
+    for (i = 0; i < s.length; i++) { fin.cls[i] = "ltz"; }
+    return { acts: acts, fin: { tc: fin, cells: [], text: "所有窗口看完：命中的起点是 [" + hits.join(", ") + "]。", res: "✓ 返回 [" + hits.join(", ") + "]" } };
+  }
+
+  function start(idx) {
+    lastPick = idx;
+    var p = PRESETS[idx];
+    S = { p: p, plan: p.kind === "w" ? planWindow(p.s) : planAnagram(p.s, p.p), i: 0 };
+    logEl.innerHTML = ""; resEl.textContent = "";
+    render();
+  }
+
+  function cell(v, mk, cls, wide) {
+    return '<div class="cell ' + (cls || "") + '" style="width:' + (wide || "2.4rem") + ';">' +
+      '<div class="v">' + v + '</div><div class="mk">' + (mk || "") + "</div></div>";
+  }
+  function row(label, html) {
+    return '<div style="display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;margin:0.3rem 0;">' +
+      '<span style="font-family:var(--mono);font-size:0.78rem;width:3.4rem;color:var(--accent);font-weight:700;">' + label + "</span>" + html + "</div>";
+  }
+  function cellsOf(chars, st) {
+    var html = "", i;
+    for (i = 0; i < chars.length; i++) html += cell(chars[i], st.mk[i], st.cls[i]);
+    return html;
+  }
+  function indexRow(n) {
+    var html = "", i;
+    for (i = 0; i < n; i++) {
+      html += '<div class="cell" style="width:2.4rem;"><div class="v" style="background:transparent;border-color:transparent;color:#999;">' +
+        i + '</div><div class="mk"></div></div>';
+    }
+    return html;
+  }
+
+  function render() {
+    if (!S) { viz.innerHTML = ""; return; }
+    var st = S.plan.acts[S.i];
+    var fr = st || S.plan.fin;
+    var chars = S.p.s.split("");
+    var html = row("s", cellsOf(chars, fr.tc)) + row("下标", indexRow(chars.length));
+    if (S.p.kind === "w") {
+      var mh = "";
+      fr.map.forEach(function (e) {
+        var isCur = st && e[0] === st.cur;
+        mh += cell(e[0] + "→" + e[1], isCur ? "刚进来" : "", isCur ? "found" : "in", "3.6rem");
+      });
+      if (!fr.map.length) mh = '<span style="color:#999;font-family:var(--mono);">∅ 空 Map</span>';
+      html += row("last", mh);
+    } else if (st) {
+      var ch2 = "";
+      st.cells.forEach(function (c) { ch2 += cell(c, "", "in", "3.6rem"); });
+      html += row("窗口/p", ch2);
+    }
+    viz.innerHTML = html;
+    if (st) {
+      invEl.textContent = st.inv;
+    } else {
+      invEl.textContent = fr.text;
+      resEl.textContent = fr.res;
+    }
+    backBtn.disabled = S.i === 0;
+    stepBtn.disabled = S.i >= S.plan.acts.length;
+  }
+
+  backBtn.addEventListener("click", function () {
+    if (!S || S.i === 0) return;
+    S.i--;
+    if (logEl.lastChild) logEl.removeChild(logEl.lastChild);
+    render();
+  });
+
+  stepBtn.addEventListener("click", function () {
+    if (!S || S.i >= S.plan.acts.length) return;
+    var st = S.plan.acts[S.i];
+    S.i++;
+    var li = document.createElement("li");
+    li.textContent = st.note;
+    logEl.appendChild(li);
+    render();
+  });
+
+  resetBtn.addEventListener("click", function () {
+    if (lastPick !== null) { start(lastPick); return; }
+    S = null; stepBtn.disabled = true; backBtn.disabled = true;
+    viz.innerHTML = ""; logEl.innerHTML = ""; resEl.textContent = "";
+    invEl.textContent = "已重置。选一个场景。";
+  });
+
+  simPresets(document, function (b) { start(parseInt(b.getAttribute("data-p"), 10)); });
+})();
+</script>
+</main>
+</body>
+</html>
