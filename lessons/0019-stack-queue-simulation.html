@@ -1,0 +1,502 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>0019 · 栈与队列开场：规矩比容器重要（232 + 225）</title>
+<link rel="stylesheet" href="../assets/course.css">
+</head>
+<body>
+<main>
+
+<p class="kicker">阶段 1 · 栈与队列 · 课程 0019 · 专题开场（大纲 W7）</p>
+<h1>栈与队列开场：规矩比容器重要——两个栈拼一个队列，一个队列冒充栈</h1>
+<p class="meta">约 25 分钟（可分两次读完，每次 1 道 Easy）· 前置：<a href="0004-fast-slow-pointers.html">0004 快慢指针</a>（数组的 push / pop）、<a href="0008-dummy-head.html">0008 虚拟头节点</a>（构造函数里放字段）·
+实战：LeetCode 232（Easy）+ 225（Easy）· 大纲对应 <a href="../SYLLABUS.md">SYLLABUS.md</a> W7「容器互模拟」</p>
+
+<h2>开场：栈与队列专题，从「规矩」起步</h2>
+<p>字符串专题收官后进入栈与队列。随想录这一章的顺序是：理论基础 → 232 用栈实现队列 → 225 用队列实现栈 → 20 有效的括号 → 1047 删除相邻重复项 → 150 逆波兰表达式 → 239 滑动窗口最大值 → 347 前 K 个高频元素。
+第一课只练「容器互模拟」：<strong>232 两个栈拼一个队列</strong>、<strong>225 一个队列冒充栈</strong>。</p>
+<ul>
+  <li><strong>232 用栈实现队列</strong>：手里只有后进先出的栈，要凑出先进先出的队列——<strong>两个栈倒手</strong>；</li>
+  <li><strong>225 用队列实现栈</strong>：手里只有先进先出的队列，要凑出后进先出的栈——<strong>一个队列绕圈</strong>。</li>
+</ul>
+<p>为什么先练它：后面五道题全是「栈或队列 + 一条规矩」——20 是匹配、1047 是消对、150 是求值、239 是单调队列、347 是优先队列。
+先把「规矩」和「容器」分开看，到那时就只是在换规矩。工程锚点：函数调用栈是栈（后调用的先返回），事件循环里的任务队列是队列（先排的先执行）——前端天天在用这两套规矩。</p>
+
+<div class="keyidea">使命关联：这两道都是 Easy，定位不是难，而是把「规矩和容器分开」练到<strong>不用想</strong>——
+和 0015 的反转一样，是个以后反复要用的小零件。</div>
+
+<h2>先点明一件事：JS 没有现成的栈和队列，规矩得自己守</h2>
+<p>随想录用 C++ 的 <code>std::stack</code> / <code>std::queue</code>——它们叫「容器适配器」：底下可以是数组也可以是链表，对外只露几个固定的口。
+JS 没有这两个类，但数组本身就够：</p>
+<table>
+  <thead><tr><th>要当</th><th>入</th><th>出</th><th>看队首 / 栈顶</th><th>代价</th></tr></thead>
+  <tbody>
+    <tr><td>栈</td><td><code>push(x)</code></td><td><code>pop()</code></td><td><code>a[a.length - 1]</code></td><td>都在尾部，O(1)</td></tr>
+    <tr><td>队列</td><td><code>push(x)</code></td><td><code>shift()</code></td><td><code>a[0]</code></td><td><code>shift</code> 是 O(n)：头部一走，后面的元素全部往前挪一格</td></tr>
+    <tr><td>队列（大数据）</td><td><code>push(x)</code></td><td>队首下标 <code>head++</code></td><td><code>a[head]</code></td><td>元素不动，O(1)</td></tr>
+  </tbody>
+</table>
+<p>实测（本机，全部出完为止）：1 万个元素 <code>shift</code> 4 毫秒，2 万 26 毫秒，4 万 111 毫秒，8 万 576 毫秒，16 万 <strong>2.4 秒</strong>——每翻一倍涨 4～5 倍，平方级；
+同样的活从尾部 <code>pop</code>，16 万个 9 毫秒；用队首下标也是 9 毫秒。所以大数据下的「队列」要用队首下标或者链表。
+本课两题最多调用 100 次、元素只有 1～9，<code>shift</code> 随便用——但你得知道它的代价。</p>
+
+<pre>
+栈：只有一个口，进出都走它          队列：两个口，尾进、头出
+      进 ↓   ↑ 出
+        ┌───┐                       出 ← │ 1 │ 2 │ 3 │ ← 进
+        │ 3 │ ← 栈顶                    └─────────────┘
+        ├───┤                        队首              队尾
+        │ 2 │
+        ├───┤                     先进先出：1 最先进、最先走
+        │ 1 │ ← 栈底
+        └───┘
+   后进先出：3 最后进、最先走
+</pre>
+
+<div class="keyidea">本课的定义：<strong>栈和队列不是两种容器，是两套规矩。</strong>栈 = 只许从同一头进出（后进先出）；队列 = 一头进、另一头出（先进先出）。
+数组、链表，甚至一个栈——都能拿来守这两套规矩。232 和 225 考的就是：<strong>换一个容器，规矩还守不守得住。</strong></div>
+
+<h2>232：两个栈拼一个队列</h2>
+<p>栈的规矩是后进先出，队列要先进先出——正好反着，一个栈做不到。关键观察只有一句：<strong>栈会把顺序反过来一次。</strong>
+把 1、2、3 压进一个栈再弹出，得到 3、2、1；把 3、2、1 再压进另一个栈再弹出，又是 1、2、3——反了两次，就正回来了。</p>
+<pre>
+进栈（只管收）：      出栈（只管发）：
+  栈顶  3               栈顶  1   ← 队列的开头
+        2                     2
+  栈底  1               栈底  3
+
+队列看起来的样子：  出 ← 1 ─ 2 ─ 3 ← 进
+                   （出栈从顶往下的 1、2，接着进栈从底往上的 3）
+</pre>
+<table>
+  <thead><tr><th>决策点</th><th>规矩（232）</th></tr></thead>
+  <tbody>
+    <tr><td><code>push(x)</code></td><td>x 进<strong>进栈</strong>，别的不动</td></tr>
+    <tr><td><code>pop()</code> / <code>peek()</code></td><td>出栈<strong>空了</strong> → 先倒手：把进栈里的全部<strong>逐个弹出、压进出栈</strong>（倒到进栈空为止）；然后从出栈顶拿</td></tr>
+    <tr><td><code>empty()</code></td><td>进栈和出栈<strong>都</strong>空</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">分工（还是 59 那条）：两个栈各管一半——进栈管「还没轮到的」，出栈管「按队列顺序排好、等着发的」。
+倒手只有一个触发条件：<strong>出栈空</strong>。<code>pop</code> 和 <code>peek</code> 的开头一模一样，让 <code>pop</code> 复用 <code>peek</code>（先 <code>peek</code> 拿到值，再从出栈弹掉），倒手的逻辑就只写一遍。</div>
+
+<div class="pitfall">五个坑（括号里是只读实跑的结果，harness 见实战）：
+① <strong>出栈没空就倒手</strong>：倒完一次后出栈里从顶往下是 2、3，这时 push(4) 再 pop()——又倒一次的话 4 压在 2 上面，弹出 4，队列开头的 2 被压死（写成「每次 pop 都倒」会挂第 2、5 条，随机对拍 7776 处不一致）；
+② <strong>empty 只看进栈</strong>：倒手之后进栈空、出栈里还有东西，必须返回 false（只看进栈会挂第 1、3 条）；
+③ <strong>peek 写成了 pop</strong>：peek 不许删，连看两次要一样（挂第 1、4、5 条）；
+④ <strong>倒手只倒一个、或者倒的顺序反了</strong>：要一次倒完，而且从进栈顶逐个弹（两种写法都是 0 / 6）；
+⑤ <strong>用 <code>shift</code> 偷懒</strong>：力扣判不出来，但用了它这题就白做了——自己守规矩。</div>
+
+<p><strong>进阶：为什么是摊还 O(1)。</strong>单次 <code>pop</code> 可能要先倒 k 个，看着是 O(k)。但数总账：每个元素一辈子最多搬四次——进栈进、进栈出、出栈进、出栈出；
+倒过手的元素不会再回进栈（新的 push 只进进栈）。实测 1000 个元素进、1000 个出：恰好 4000 次搬运；随机交错 1502 个元素：6008 次，还是 4 倍。
+n 次操作总共不超过 4n 次搬运，摊到每个操作就是 O(1)。</p>
+<p>复杂度：时间摊还 O(1)（每个操作），空间 O(n)。</p>
+
+<p class="meta" style="margin-top:1.4rem">—— 第一次读到这为止：去做 <a href="../practice/Easy/lc0232-implement-queue-using-stacks.js">232</a>。225 的部分留到下一次。——</p>
+
+<h2>225：一个队列冒充栈</h2>
+<p>反过来：栈要后进先出，队列是先进先出——而且队列<strong>不会把顺序反过来</strong>，过一遍还是一个方向。那怎么让「最后进的」最先出？
+队列只许从队首出，那就让最后进的排到队首去：<strong>新元素入队后，把它前面原有的 n − 1 个依次「出队、再入队」，绕一圈，新元素就到了队首。</strong></p>
+<pre>
+[ 1  2 ]        ← push(3) 之前：左头是队首
+[ 1  2  3 ]     ← 3 入队，落在队尾，出不去
+[ 2  3  1 ]     ← 绕圈 1/2：1 出队、再入队
+[ 3  1  2 ]     ← 绕圈 2/2：2 出队、再入队；3 到了队首，它就是栈顶
+</pre>
+<table>
+  <thead><tr><th>决策点</th><th>规矩（225 · 一个队列）</th></tr></thead>
+  <tbody>
+    <tr><td><code>push(x)</code></td><td>x 入队；然后把前面原有的 n − 1 个依次「出队、再入队」（绕圈）</td></tr>
+    <tr><td><code>pop()</code> / <code>top()</code></td><td>直接取队首，不用绕；<code>pop</code> 取完让队首出队</td></tr>
+    <tr><td><code>empty()</code></td><td>队列空</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">队列里的顺序永远是「栈顶在队首」：<code>push</code> 绕完圈，新元素在队首；<code>pop</code> 拿走队首，下一个露出来的正好是新的栈顶。
+所以 <code>pop</code> / <code>top</code> 什么都不用做。</div>
+
+<div class="pitfall">四个坑：
+① <strong>绕圈的次数</strong>：队列里有 n 个（含刚进的 x）时绕 n − 1 次。多绕一次 = 转一整圈回到原样——push 1、2、3 后 <code>top()</code> 会拿到 1（实测：harness 从第 1 条起挂 5 条）；少绕一次拿到 2；
+② <strong>top 写成了 pop</strong>：top 不许删（挂第 1～5 条）；
+③ <strong>pop 用了数组的 <code>pop()</code></strong>（从尾部拿）：力扣判不出来，但这题就白做了；
+④ <strong>两个队列的写法忘了交换</strong>：x 和搬过去的元素全留在中转队列里，主队列空着（0 / 6）。</div>
+
+<p><strong>两个队列的写法</strong>（随想录的基础版）：q1 存栈里的元素（队首 = 栈顶），q2 当中转——<code>push(x)</code> 时 x 先进 q2，把 q1 的全部依次出队、接到 q2 后面，再交换 q1 / q2。
+它和 232 正好是一对：那边两个栈倒手拼出队列，这边两个队列接力拼出栈。力扣的进阶问「能否只用一个队列」——上面的绕圈就是答案。
+建议：先写单队列版（短、好记），两个队列版读懂思路即可，学有余力再写一遍。</p>
+<p>复杂度：单队列版 <code>push</code> O(n)——第 i 个元素进来要绕 i − 1 圈（实测 2000 个元素依次 push，一共绕了 1,999,000 次）；<code>pop</code> / <code>top</code> O(1)；两个队列版同样是 push O(n)。空间 O(n)。
+和 232 对比一下：232 把代价摊掉了（倒手一次、全体受益），225 的绕圈每次 push 都得绕——因为队列不会反顺序，只能靠挪位置。题目最多 100 次调用，O(n) 的 push 完全够用。</p>
+
+<h2>亲手走一遍：两个栈怎么倒手 &amp; 一个队列怎么绕圈</h2>
+<p>四个预设：<strong>每帧都是动作前状态</strong>。232 的图里进栈 / 出栈都是右边为顶，第三行「队列」是它看起来的样子（出栈从顶往下、接着进栈从底往上，左头是队首）；
+225 的图里左头是队首。点「下一步」前先预测：232 这一步往哪个栈放、要不要倒手、倒完出栈顶是谁；225 这一步绕几次圈、绕完谁在队首。</p>
+
+<div class="sim no-print">
+  <div class="sim-controls">
+    <span>场景：
+      <button class="btn tgt" type="button" data-p="0">232 · push 1 2 3 → pop 3 次</button>
+      <button class="btn tgt" type="button" data-p="1">232 · 倒完再 push，下一次 pop 倒不倒</button>
+      <button class="btn tgt" type="button" data-p="2">225 · 一个队列绕圈</button>
+      <button class="btn tgt" type="button" data-p="3">225 · 两个队列接力</button>
+    </span>
+    <button class="btn" type="button" id="backbtn" disabled>上一步</button>
+    <button class="btn btn-primary" type="button" id="stepbtn" disabled>下一步</button>
+    <button class="btn" type="button" id="resetbtn">重置</button>
+  </div>
+  <div id="simviz"></div>
+  <div class="sim-note" id="invariant">先选一个场景。（232：进栈 / 出栈右边是顶，粗框 = 这一步要弹出的；「队列」一行左头是队首。225：左头是队首 = 栈顶，粗框 = 这一步要出队的）</div>
+  <ol class="sim-log" id="simlog"></ol>
+  <p class="sim-result" id="simres"></p>
+</div>
+
+<h2>检查站：五道题</h2>
+
+<div class="quiz" data-quiz>
+<script type="application/json">
+{
+  "questions": [
+    {
+      "q": "232 用栈实现队列：为什么一个栈不够、两个栈就够？",
+      "options": [
+        { "t": "两个栈的容量加起来更大", "why": "错。容量不是问题：两个栈装的还是同样多的元素，关键是顺序。" },
+        { "t": "队列需要两个口同时进出", "why": "错。队列确实是两个口，但和用几个栈没有关系；两个栈各管一个口，才是重点。" },
+        { "t": "栈会把进出的顺序反过来", "why": "对。1、2、3 进一个栈，弹出是 3、2、1，顺序反了一次；再倒进第二个栈，弹出又是 1、2、3，反回来了。队列要的正是这个顺序。" },
+        { "t": "栈顶的位置要轮流着换人", "why": "错。栈顶只由 push / pop 决定，不用人为轮换；倒手之后出栈的顶自然就是队列的开头。" }
+      ],
+      "answer": 2
+    },
+    {
+      "q": "232：什么时候把进栈的东西倒进出栈？",
+      "options": [
+        { "t": "出栈空了才倒，一次倒完", "why": "对。出栈里还有排好队的元素时不能倒，否则新来的会压在队列开头上面；出栈空了再把进栈的全部倒过去，顺序正好反过来。" },
+        { "t": "每次弹出之前都要倒一遍", "why": "错。出栈没空时倒手会把顺序压乱：倒过一次后出栈顶是 2，再倒一个 4 进去，弹出来的是 4。harness 第 2 条专抓这个。" },
+        { "t": "每次压入之后都要倒一遍", "why": "错。出栈非空时倒手就乱；而且 push 只该进进栈，倒手是出栈空了才做的事。" },
+        { "t": "进栈和出栈都空才倒一遍", "why": "错。两个都空就没东西可倒了；倒手的条件是出栈空、进栈不空。" }
+      ],
+      "answer": 0
+    },
+    {
+      "q": "232：push 1、2、3，pop 一次（出栈里从顶往下是 2、3），再 push(4)，接着 pop()。返回什么？",
+      "options": [
+        { "t": "4：出栈没空也要倒手", "why": "错。出栈没空就不倒手；硬倒会让 4 压在 2 上面，队列开头的 2 被压死——这是 harness 第 2 条抓的错。" },
+        { "t": "2：出栈没空，不倒手", "why": "对。出栈里还有 2、3，按队列顺序就该先出 2；push 进来的 4 留在进栈里，等出栈空了再说。" },
+        { "t": "3：先清空出栈再倒手", "why": "错。出栈里的元素就是排好队的队列开头，清掉等于把元素丢了。" },
+        { "t": "1：队列的开头不能动", "why": "错。1 在上一次 pop 时已经出队了，这次该轮到 2。" }
+      ],
+      "answer": 1
+    },
+    {
+      "q": "225 用一个队列实现栈：push(x) 之后紧接着做什么？",
+      "options": [
+        { "t": "把 x 从队首弹出去再入队", "why": "错。x 刚从队尾进来，不在队首；要动的是它前面的老元素。" },
+        { "t": "队列它自己就会把顺序给调好", "why": "错。队列是先进先出，不会自己反顺序；不绕圈的话队首永远是最老的那个。" },
+        { "t": "把队列里全部的元素翻转一遍", "why": "错。队列只能从队首出、队尾进，不能整体翻转；绕圈只是把 x 前面的 n − 1 个挪到后面，x 不动。" },
+        { "t": "把 x 前面的依次出队入队", "why": "对。x 前面有 n − 1 个就绕 n − 1 次：它们依次出队、再入队，x 就被推到了队首，队首就是栈顶。" }
+      ],
+      "answer": 3
+    },
+    {
+      "q": "232 的进阶问：能否让每个操作的摊还时间复杂度为 O(1)？依据是？",
+      "options": [
+        { "t": "每个元素最多被搬四次", "why": "对。进栈进、进栈出、出栈进、出栈出，每个元素一辈子最多搬四次，倒过手的元素不会再回进栈。n 次操作总共不超过 4n 次搬运，摊到每个操作就是 O(1)。" },
+        { "t": "每次倒手只搬一个元素", "why": "错。一次倒手可能搬很多个（进栈里有几个就搬几个）；省的是总次数，不是单次。" },
+        { "t": "数组的操作都只花常数", "why": "错。单次 push / pop 确实是常数，但一次 pop 可能先倒手 k 个，单看这一次是 O(k)；摊还看的是总账。" },
+        { "t": "出栈永远比进栈要更短", "why": "错。两个栈的长度随操作变化，没有谁永远更短；摊还 O(1) 和长短无关，靠的是每个元素只倒一次手。" }
+      ],
+      "answer": 0
+    }
+  ]
+}
+</script>
+</div>
+
+<h2>实战</h2>
+<div class="task">
+  <p>两道都是 <strong>Easy</strong>，照 0015 的节奏：<strong>可以分两次做</strong>，每次一道；读一节、做一道。</p>
+  <ul>
+    <li><strong>232 用栈实现队列</strong>（先做）：
+    <a href="../practice/Easy/lc0232-implement-queue-using-stacks.js">practice/Easy/lc0232</a> →
+    提交<a href="https://leetcode.cn/problems/implement-queue-using-stacks/">力扣 232</a>。
+    动笔前先口述：为什么一个栈不够？什么时候倒手？每个元素最多被搬几次？
+    harness 里有两条照妖镜：「倒完再 push 再 pop」（出栈没空就倒手会挂）、「倒手之后 empty」（只看进栈会挂），外加 2000 组随机对拍。</li>
+    <li><strong>225 用队列实现栈</strong>（下一次）：
+    <a href="../practice/Easy/lc0225-implement-stack-using-queues.js">practice/Easy/lc0225</a> →
+    提交<a href="https://leetcode.cn/problems/implement-stack-using-queues/">力扣 225</a>。
+    动笔前先口述：push 之后绕几次圈？top 要不要动队列？
+    照妖镜：「push 三个后 top」——多绕一圈等于没绕。只用队列操作（push / shift，或自己管队首下标）。</li>
+  </ul>
+  <details class="problem">
+    <summary>📋 完整题面 · 232 用栈实现队列（Easy）</summary>
+    <p>请你仅使用两个栈实现先入先出队列。队列应当支持一般队列支持的所有操作（<code>push</code>、<code>pop</code>、<code>peek</code>、<code>empty</code>）：</p>
+    <pre>void push(int x)     将元素 x 推到队列的末尾
+int pop()           从队列的开头移除并返回元素
+int peek()          返回队列开头的元素
+boolean empty()     如果队列为空，返回 true；否则，返回 false</pre>
+    <p>说明：你<strong>只能使用标准的栈操作</strong>——也就是只有 push to top、peek / pop from top、size 和 is empty 操作是合法的。
+    你所使用的语言也许不支持栈，可以使用 list 或者 deque（双端队列）来模拟一个栈，只要是标准的栈操作即可。</p>
+    <pre>示例 1：["MyQueue", "push", "push", "peek", "pop", "empty"]
+      [[], [1], [2], [], [], []]  →  [null, null, null, 1, 1, false]
+      依次执行：push(1) → push(2) → peek() 得 1 → pop() 得 1 → empty() 得 false</pre>
+    <p>进阶：你能否实现每个操作均摊时间复杂度为 O(1) 的队列？换句话说，执行 n 个操作的总时间复杂度为 O(n)，即使其中某个操作可能需要较长时间。</p>
+    <p>提示（力扣页面我抓不到，按随想录原文转述，<strong>动手前请打开页面核对一次</strong>）：
+    1 ≤ x ≤ 9；最多调用 100 次 push、pop、peek 和 empty；假设所有操作都是有效的（例如，一个空的队列不会调用 pop 或者 peek 操作）。</p>
+  </details>
+  <details class="problem">
+    <summary>📋 完整题面 · 225 用队列实现栈（Easy）</summary>
+    <p>请你仅使用两个队列实现一个后入先出（LIFO）的栈，并支持普通栈的全部四种操作（<code>push</code>、<code>top</code>、<code>pop</code> 和 <code>empty</code>）：</p>
+    <pre>void push(int x)     将元素 x 压入栈顶
+int pop()           移除并返回栈顶元素
+int top()           返回栈顶元素
+boolean empty()     如果栈是空的，返回 true；否则，返回 false</pre>
+    <p>注意：你<strong>只能使用队列的基本操作</strong>——也就是 push to back、peek / pop from front、size 和 is empty 这些操作；
+    你所使用的语言也许不支持队列，可以使用 list 或者 deque 来模拟一个队列，只要是标准的队列操作即可。</p>
+    <pre>示例 1：["MyStack", "push", "push", "top", "pop", "empty"]
+      [[], [1], [2], [], [], []]  →  [null, null, null, 2, 2, false]
+      依次执行：push(1) → push(2) → top() 得 2 → pop() 得 2 → empty() 得 false</pre>
+    <p>进阶：你能否仅用一个队列实现栈。</p>
+    <p>提示（力扣页面我抓不到，按随想录原文转述，<strong>动手前请打开页面核对一次</strong>）：
+    1 ≤ x ≤ 9；最多调用 100 次 push、top、pop 和 empty；每次调用 pop 和 top 都保证栈不为空。</p>
+  </details>
+</div>
+
+<h2>延伸</h2>
+<p><strong>Primary source</strong>：<a href="https://programmercarl.com/algo/stack-queue/stack-and-queue-basics.html">随想录 · 栈与队列理论基础</a>、
+<a href="https://programmercarl.com/algo/stack-queue/0232-implement-queue-using-stacks.html">随想录 · 232 用栈实现队列</a>、
+<a href="https://programmercarl.com/algo/stack-queue/0225-implement-stack-using-queues.html">随想录 · 225 用队列实现栈</a>、
+<a href="https://programmercarl.com/algo/stack-queue/">随想录 · 栈与队列章目录</a>。</p>
+<p>复杂度：232 时间摊还 O(1) / 操作、空间 O(n)；225 push O(n)、pop / top O(1)、空间 O(n)。</p>
+<table>
+  <thead><tr><th>课</th><th>模型</th><th>题</th></tr></thead>
+  <tbody>
+    <tr><td>0019</td><td>容器互模拟：两个栈拼一个队列、一个队列冒充栈</td><td>232、225（本课）</td></tr>
+    <tr><td>0020</td><td>栈的三件经典活：匹配、消对、求值</td><td>20 有效的括号、1047 删除字符串中的所有相邻重复项、150 逆波兰表达式求值；155 最小栈（Hot100，补充）</td></tr>
+    <tr><td>0021</td><td>单调队列：窗口里的最大值</td><td>239 滑动窗口最大值（Hard，Hot100）</td></tr>
+    <tr><td>0022</td><td>优先队列：JS 手写堆</td><td>347 前 K 个高频元素、215 数组中的第 K 个最大元素（Hot100 堆组）</td></tr>
+    <tr><td>选做</td><td>时间充裕时自选练手</td><td>155 最小栈；739 每日温度（属单调栈，大纲 W18.5 再见）</td></tr>
+  </tbody>
+</table>
+
+<div class="keyidea">这一课最值钱的两句话：<strong>栈和队列是规矩、不是容器；栈会把顺序反一次，两个栈就反回来；队列不反顺序，就让新来的绕到队首去。</strong>
+哪一步的倒手 / 绕圈拿不准，或者 harness 挂了看不懂——随时问老师。</div>
+
+<nav class="lesson-nav">
+  <a href="0018-sliding-window-and-hash.html">← 0018 滑动窗口进阶 + 哈希（3 + 438）</a>
+  <span class="disabled">下一课 0020 · 栈的三件经典活（20 + 1047 + 150）· 未解锁</span>
+</nav>
+
+<footer>
+<p>algorithm-road · 阶段 1 · 栈与队列 · 2026-12-30 · 打卡由 agent 记账。</p>
+</footer>
+
+<script src="../assets/sim.js"></script>
+<script src="../assets/quiz.js"></script>
+<script>
+(function () {
+  "use strict";
+  var PRESETS = [
+    { kind: "q", ops: [["push", 1], ["push", 2], ["push", 3], ["pop"], ["pop"], ["pop"]] },
+    { kind: "q", ops: [["push", 1], ["push", 2], ["pop"], ["push", 3], ["pop"], ["pop"], ["empty"]] },
+    { kind: "s1", ops: [["push", 1], ["push", 2], ["push", 3], ["top"], ["pop"], ["pop"], ["pop"]] },
+    { kind: "s2", ops: [["push", 1], ["push", 2], ["push", 3], ["pop"], ["top"], ["pop"], ["pop"]] },
+  ];
+  var el = function (id) { return document.getElementById(id); };
+  var viz = el("simviz"), invEl = el("invariant"), logEl = el("simlog"), resEl = el("simres");
+  var stepBtn = el("stepbtn"), backBtn = el("backbtn"), resetBtn = el("resetbtn");
+  var S = null, lastPick = null;
+  var fmt = function (a) { return "[" + a.join(", ") + "]"; };
+
+  // 黑盒：预先算好每一帧（帧 = 动作前状态），页面不展示求解代码
+  // 232：两个栈
+  function planQueue(ops) {
+    var st = { kind: "q", in: [], out: [] }, acts = [], outs = [];
+    var snap = function (hl) { return { kind: "q", in: st.in.slice(), out: st.out.slice(), hl: hl || "" }; };
+    var before = function (ask) { return "动作前：进栈 " + fmt(st.in) + "，出栈 " + fmt(st.out) + "。" + ask; };
+    ops.forEach(function (op) {
+      var name = op[0];
+      if (name === "push") {
+        acts.push({ st: snap(""), inv: before("先预测：push(" + op[1] + ") 往哪个栈放？要不要倒手？"), note: "push(" + op[1] + ")：" + op[1] + " 进进栈。进栈只管收，不倒手。" });
+        st.in.push(op[1]);
+      } else if (name === "pop" || name === "peek") {
+        var poured = false;
+        if (!st.out.length) {
+          var total = st.in.length, step = 0, v;
+          while (st.in.length) {
+            step++;
+            v = st.in[st.in.length - 1];
+            acts.push({
+              st: snap("inTop"),
+              inv: before((step === 1 ? "出栈是空的 → 先倒手。" : "") + "倒手 " + step + "/" + total + "：从进栈顶弹出谁？压进出栈后，出栈从顶往下的顺序是什么？"),
+              note: "倒手 " + step + "/" + total + "：" + v + " 从进栈弹出、压进出栈。" + (step === total ? "倒完：出栈顶是 " + v + "，正好是队列的开头。" : ""),
+            });
+            st.out.push(st.in.pop());
+          }
+          poured = true;
+        }
+        var top = st.out[st.out.length - 1];
+        acts.push({
+          st: snap("outTop"),
+          inv: before(poured ? "倒完了。出栈顶是谁？" + name + "() 返回它之后出栈还剩什么？" : "出栈没空——要不要倒手？出栈顶是谁？"),
+          note: (poured ? "" : "出栈里还有，不倒手；") + name + "() 返回 " + top + (name === "pop" ? "。" : "，不移走。"),
+        });
+        if (name === "pop") st.out.pop();
+        outs.push(top);
+      } else if (name === "empty") {
+        var e = !st.in.length && !st.out.length;
+        acts.push({ st: snap(""), inv: before("empty() 该返回什么？要看几个栈？"), note: "empty()：" + (e ? "两个栈都空 → true。" : "还有元素没出队 → false。") });
+        outs.push(e);
+      }
+    });
+    return { acts: acts, fin: { st: snap(""), text: "全部操作做完，依次返回 " + fmt(outs) + "：先 push 的先出——两个栈拼出了一个队列。", res: "✓ 先进先出" } };
+  }
+
+  // 225：一个队列绕圈
+  function planStack1(ops) {
+    var st = { kind: "s1", q: [] }, acts = [], outs = [];
+    var snap = function (hl) { return { kind: "s1", q: st.q.slice(), hl: hl || "" }; };
+    var before = function (ask) { return "动作前：队列 " + fmt(st.q) + "（左头是队首）。" + ask; };
+    ops.forEach(function (op) {
+      var name = op[0];
+      if (name === "push") {
+        var x = op[1], n = st.q.length, i, v, after;
+        acts.push({ st: snap(""), inv: before("先预测：push(" + x + ") 之后要绕几次圈？绕完 " + x + " 在哪？"), note: "push(" + x + ")：" + x + " 从队尾入队 → " + fmt(st.q.concat([x])) + (n === 0 ? "。前面没有元素，不用绕圈。" : "。" + x + " 在队尾出不去——开始绕圈。") });
+        st.q.push(x);
+        for (i = 1; i <= n; i++) {
+          v = st.q[0];
+          after = st.q.slice(1).concat([v]);
+          acts.push({ st: snap("front"), inv: before("绕圈 " + i + "/" + n + "：队首是谁？它出队、再入队后，队列变成什么？"), note: "绕圈 " + i + "/" + n + "：" + v + " 出队、再入队 → " + fmt(after) + (i === n ? "。" + x + " 到了队首——它就是栈顶。" : "") });
+          st.q = after;
+        }
+      } else if (name === "top") {
+        acts.push({ st: snap("front"), inv: before("top() 取哪个？队列变不变？"), note: "top()：取队首 " + st.q[0] + "，不移走。" });
+        outs.push(st.q[0]);
+      } else if (name === "pop") {
+        var p = st.q[0];
+        acts.push({ st: snap("front"), inv: before("pop() 取哪个？取完队列还剩什么？"), note: "pop()：队首 " + p + " 出队 → " + fmt(st.q.slice(1)) + (st.q.length === 1 ? "（空了）" : "") });
+        st.q.shift();
+        outs.push(p);
+      }
+    });
+    return { acts: acts, fin: { st: snap(""), text: "全部操作做完，依次返回 " + fmt(outs) + "：后 push 的先出——一个队列冒充了栈。", res: "✓ 后进先出" } };
+  }
+
+  // 225：两个队列接力
+  function planStack2(ops) {
+    var st = { kind: "s2", q1: [], q2: [] }, acts = [], outs = [];
+    var snap = function (hl) { return { kind: "s2", q1: st.q1.slice(), q2: st.q2.slice(), hl: hl || "" }; };
+    var before = function (ask) { return "动作前：q1 " + fmt(st.q1) + "，q2 " + fmt(st.q2) + "。" + ask; };
+    ops.forEach(function (op) {
+      var name = op[0];
+      if (name === "push") {
+        var x = op[1], t;
+        acts.push({ st: snap(""), inv: before("先预测：" + x + " 先进哪个队列？q1 里的元素去哪？"), note: x + " 进 q2（中转）→ q1 的全部依次出队、接到 q2 后面 → q2 = " + fmt(st.q2.concat([x], st.q1)) });
+        st.q2.push(x);
+        while (st.q1.length) st.q2.push(st.q1.shift());
+        acts.push({ st: snap(""), inv: before("现在交换 q1 和 q2：交换后 q1 是什么？队首是谁？"), note: "交换：q1 = " + fmt(st.q2) + "，q2 清空。q1 的队首 " + st.q2[0] + " 就是栈顶。" });
+        t = st.q1; st.q1 = st.q2; st.q2 = t;
+      } else {
+        var p = st.q1[0];
+        acts.push({ st: snap("front"), inv: before(name + "() 取 q1 的队首，取谁？队列变不变？"), note: name + "()：q1 队首 " + p + (name === "pop" ? " 出队 → q1 = " + fmt(st.q1.slice(1)) : "，不移走") + "。" });
+        if (name === "pop") st.q1.shift();
+        outs.push(p);
+      }
+    });
+    return { acts: acts, fin: { st: snap(""), text: "全部操作做完，依次返回 " + fmt(outs) + "：两个队列接力，照样后进先出。", res: "✓ 后进先出" } };
+  }
+
+  function start(idx) {
+    lastPick = idx;
+    var p = PRESETS[idx];
+    S = { p: p, plan: p.kind === "q" ? planQueue(p.ops) : p.kind === "s1" ? planStack1(p.ops) : planStack2(p.ops), i: 0 };
+    logEl.innerHTML = ""; resEl.textContent = "";
+    render();
+  }
+
+  function cell(v, mk, cls, wide) {
+    return '<div class="cell ' + (cls || "") + '" style="width:' + (wide || "2.4rem") + ';">' +
+      '<div class="v">' + v + '</div><div class="mk">' + (mk || "") + "</div></div>";
+  }
+  function row(label, html) {
+    return '<div style="display:flex;align-items:flex-start;gap:4px;flex-wrap:wrap;margin:0.3rem 0;">' +
+      '<span style="font-family:var(--mono);font-size:0.78rem;width:3.4rem;color:var(--accent);font-weight:700;">' + label + "</span>" + html + "</div>";
+  }
+  var EMPTY = '<span style="color:#999;font-family:var(--mono);">空</span>';
+  function stackRow(label, arr, hl) {
+    if (!arr.length) return row(label, EMPTY);
+    var html = "", i;
+    for (i = 0; i < arr.length; i++) {
+      var top = i === arr.length - 1;
+      var mk = top ? (label === "出栈" ? "顶·队首" : "顶") : "";
+      var cls = top ? "last-mid" : "in";
+      if (top && hl && ((label === "进栈" && hl === "inTop") || (label === "出栈" && hl === "outTop"))) mk = "弹出";
+      html += cell(arr[i], mk, cls);
+    }
+    return row(label, html);
+  }
+  function queueRow(label, arr, hl, topMark) {
+    if (!arr.length) return row(label, EMPTY);
+    var html = "", i;
+    for (i = 0; i < arr.length; i++) {
+      var head = i === 0;
+      var mk = head ? topMark : "";
+      var cls = head ? "found" : "in";
+      if (head && hl === "front") { cls = "last-mid"; mk = "出队"; }
+      html += cell(arr[i], mk, cls);
+    }
+    return row(label, html);
+  }
+
+  function render() {
+    if (!S) { viz.innerHTML = ""; return; }
+    var st = S.plan.acts[S.i];
+    var fr = st || S.plan.fin;
+    var f = fr.st, html = "";
+    if (f.kind === "q") {
+      html += stackRow("进栈", f.in, f.hl) + stackRow("出栈", f.out, f.hl) + queueRow("队列", f.out.slice().reverse().concat(f.in), "", "队首");
+    } else if (f.kind === "s1") {
+      html += queueRow("队列", f.q, f.hl, "队首=顶");
+    } else {
+      html += queueRow("q1 主", f.q1, f.hl, "队首=顶") + queueRow("q2 中转", f.q2, "", "");
+    }
+    viz.innerHTML = html;
+    if (st) {
+      invEl.textContent = st.inv;
+    } else {
+      invEl.textContent = fr.text;
+      resEl.textContent = fr.res;
+    }
+    backBtn.disabled = S.i === 0;
+    stepBtn.disabled = S.i >= S.plan.acts.length;
+  }
+
+  backBtn.addEventListener("click", function () {
+    if (!S || S.i === 0) return;
+    S.i--;
+    if (logEl.lastChild) logEl.removeChild(logEl.lastChild);
+    render();
+  });
+
+  stepBtn.addEventListener("click", function () {
+    if (!S || S.i >= S.plan.acts.length) return;
+    var st = S.plan.acts[S.i];
+    S.i++;
+    var li = document.createElement("li");
+    li.textContent = st.note;
+    logEl.appendChild(li);
+    render();
+  });
+
+  resetBtn.addEventListener("click", function () {
+    if (lastPick !== null) { start(lastPick); return; }
+    S = null; stepBtn.disabled = true; backBtn.disabled = true;
+    viz.innerHTML = ""; logEl.innerHTML = ""; resEl.textContent = "";
+    invEl.textContent = "已重置。选一个场景。";
+  });
+
+  simPresets(document, function (b) { start(parseInt(b.getAttribute("data-p"), 10)); });
+})();
+</script>
+</main>
+</body>
+</html>
